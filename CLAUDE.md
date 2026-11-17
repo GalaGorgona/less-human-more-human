@@ -1,0 +1,479 @@
+# Less Human, More Human
+
+Herramienta de Gorgona Studio, creada por Gala Hidalgo. Licencia MIT.
+
+Spec de la v0.1. Claude Code lee este archivo al empezar cada sesión: es la fuente de verdad del proyecto. Si algo del código contradice este documento, manda este documento.
+
+---
+
+## 1. Qué es
+
+Una herramienta de línea de comandos que audita la accesibilidad de una web y genera un informe que una persona puede usar para actuar.
+
+**La idea detrás del nombre:** menos tiempo humano en comprobaciones repetitivas, más criterio humano donde de verdad importa. La máquina detecta lo que sabe detectar. La herramienta ordena ese resultado con criterio de auditora y le dice a la persona qué tiene que revisar ella misma y cómo.
+
+**Lo que la diferencia de un escáner:**
+1. Agrupa los errores repetidos en hallazgos (29 imágenes sin alt son un hallazgo, no 29).
+2. Detecta los errores de plantilla: si el mismo fallo aparece en todas las páginas, se arregla una vez.
+3. Prioriza por impacto en la persona usuaria y por esfuerzo de corrección, para que un equipo con poco presupuesto sepa por dónde empezar.
+4. Genera una lista de comprobaciones manuales adaptada a lo que ha encontrado en la web.
+5. Explica cada hallazgo en lenguaje claro: qué es, a quién afecta y cómo se arregla.
+
+**Para quién:** diseñadoras, desarrolladores y agencias que tienen que auditar o mantener una web y no tienen un equipo de accesibilidad.
+
+---
+
+## 2. Principios
+
+- **Honestidad sobre los límites.** El informe dice siempre, en un lugar visible, que el análisis automático detecta solo una parte de los problemas y que el resto requiere revisión humana. Nunca muestra una "puntuación de cumplimiento" ni dice que una web "cumple WCAG".
+- **Sin servicios externos.** Todo se ejecuta en local. No se envía ningún dato a ningún servidor ni a ninguna IA.
+- **El informe es accesible.** El HTML que generamos cumple WCAG 2.2 AA. Es lo mínimo para una herramienta de accesibilidad.
+- **Lenguaje claro.** Sin jerga innecesaria. Cada término técnico que aparezca se explica la primera vez.
+- **Pequeña y fiable antes que grande y frágil.** Cada función que entra tiene que funcionar siempre.
+
+---
+
+## 3. Alcance de la v0.1
+
+**Entra:**
+- Analizar una URL, una lista de URLs o una muestra representativa a partir del sitemap (apartado 5.1).
+- Motor de reglas: axe-core, ejecutado en un navegador real (Playwright, Chromium).
+- Agrupación, detección de errores de plantilla y priorización.
+- Lista de comprobaciones manuales generada según lo detectado.
+- Matriz de cobertura con los 55 criterios A y AA de WCAG 2.2 y un veredicto por criterio que la auditora completa en el propio informe (apartado 10.4).
+- Detección de contenido de terceros, documentos enlazados y declaración de accesibilidad (apartado 7.10).
+- Medición del peso de cada página.
+- Informe en HTML accesible y en JSON.
+
+**No entra (v0.2 o después):**
+- Interfaz web o versión online.
+- IA para redactar el informe.
+- Análisis de PDF, documentos o apps nativas.
+- Cálculo de emisiones de CO2.
+- Rastreo completo de la web siguiendo enlaces (en la v0.1 solo sitemap, o el menú y el pie de la URL si no hay sitemap).
+- Análisis de páginas que requieren iniciar sesión.
+
+---
+
+## 4. Uso
+
+```
+npx less-human-more-human <url> [opciones]
+```
+
+### 4.1 Qué analiza
+
+**Por defecto, la web completa (una muestra).** Al introducir una URL, la herramienta:
+1. Busca el sitemap del dominio (`/sitemap.xml`, o el que indique `robots.txt`).
+2. Selecciona una muestra representativa de hasta `--max-pages` páginas (apartado 5.1).
+3. Incluye siempre la URL introducida, aunque sea una página interior.
+4. Analiza todas las páginas de la muestra y devuelve un único informe de la web, con los hallazgos agrupados entre páginas.
+
+Es el modo por defecto porque la agrupación, la detección de errores de plantilla y la priorización solo tienen sentido con varias páginas.
+
+**Solo esa página, con `--page`.** Analiza únicamente la URL introducida, sin buscar el sitemap. Sirve para revisar una página concreta o para comprobar una corrección. En este modo el informe no muestra la detección de plantilla.
+
+**Si no hay sitemap.** Analiza la URL introducida y las páginas enlazadas desde el menú principal y el pie de página de esa misma URL (sin seguir rastreando más allá), hasta `--max-pages`. El informe avisa de que no encontró sitemap y de cómo se eligieron las páginas.
+
+**Antes de empezar,** la herramienta muestra en el terminal cuántas páginas va a analizar y el tiempo aproximado, y lista las páginas al terminar.
+
+| Opción | Qué hace | Por defecto |
+|---|---|---|
+| `--page` | Analiza solo la URL introducida | Desactivado (se analiza la web) |
+| `--sitemap <url>` | Usa un sitemap concreto en lugar de buscarlo | Busca `/sitemap.xml` y `robots.txt` |
+| `--urls <archivo>` | Lista de URLs elegidas a mano, una por línea; sustituye a la muestra automática | Ninguna |
+| `--max-pages <n>` | Límite de páginas a analizar | 20 |
+| `--critical <urls>` | Marca páginas del camino crítico (reserva, compra, contacto) | Ninguna |
+| `--out <carpeta>` | Dónde guardar el informe | `./lhmh-report` |
+| `--lang <es\|en>` | Idioma del informe | Pendiente de decidir |
+| `--viewport <mobile\|desktop\|both>` | Tamaño de pantalla del análisis | `both` |
+
+
+---
+
+## 5. Arquitectura
+
+- **Lenguaje:** Node.js (versión LTS), JavaScript con módulos ES.
+- **Dependencias principales:** `playwright`, `@axe-core/playwright`, un parser de XML para el sitemap. Nada más sin una razón clara.
+- **Flujo:**
+  1. Obtener la lista de URLs.
+  2. Para cada URL y cada viewport: cargar la página, esperar a que termine de cargar, cerrar o ignorar el banner de cookies si bloquea el contenido (y registrar que lo hacía), ejecutar axe-core con las reglas de WCAG 2.0, 2.1 y 2.2 A y AA, registrar el peso de la página y detectar los componentes presentes (formularios, vídeo, carruseles, modales, etc.).
+  3. Normalizar los resultados en hallazgos.
+  4. Agrupar, detectar plantilla y priorizar.
+  5. Generar la lista de comprobaciones manuales.
+  6. Escribir `report.html` y `report.json`.
+- **Estructura de carpetas sugerida:** `src/cli`, `src/scan`, `src/analyze` (agrupación y prioridad), `src/manual` (comprobaciones manuales), `src/report` (plantillas), `test/`.
+
+### 5.1 Selección de la muestra
+
+Basada en la metodología WCAG-EM del W3C. Analizar las 20 primeras URLs del sitemap no es representativo: suelen ser páginas del mismo tipo. La muestra se construye así, hasta llegar a `--max-pages`:
+1. La página de inicio.
+2. Las páginas del camino crítico (`--critical`), siempre incluidas.
+3. Una página por cada tipo de plantilla detectado. El tipo se deduce del patrón de la URL (`/blog/*`, `/habitaciones/*`, `/producto/*`) y, si hace falta, de la estructura del HTML.
+4. Páginas obligatorias si existen: contacto, aviso legal, declaración de accesibilidad, búsqueda, 404.
+5. El resto, elegidas al azar entre las que quedan, con una semilla fija para que el análisis se pueda repetir.
+
+El informe lista qué páginas forman la muestra y por qué entró cada una.
+
+### 5.2 Procesos completos y estados
+
+Un proceso (reservar, comprar, enviar un formulario) solo es accesible si lo es de principio a fin. axe-core solo analiza el estado de la página al cargar: no ve un menú abierto, un modal ni los mensajes de error de un formulario.
+
+En la v0.1:
+- Las páginas de cada proceso se pasan con `--critical` en orden y el informe las presenta como un proceso.
+- Los estados que no se ven al cargar se cubren con comprobaciones manuales (apartado 8).
+- El informe lo dice expresamente en la metodología.
+
+En la v0.2: guiones de pasos (abrir menú, enviar formulario vacío, abrir modal) para analizar también esos estados de forma automática.
+
+---
+
+## 6. Modelo de prioridad
+
+Esta es la parte que convierte el escáner en criterio. Cada hallazgo tiene tres atributos.
+
+### 6.1 Impacto (a quién bloquea y cuánto)
+
+| Nivel | Significa | Ejemplos |
+|---|---|---|
+| **Bloqueante** | Una persona no puede completar una tarea | Botón sin nombre, campo de formulario sin etiqueta, trampa de teclado, enlace que no se puede activar con teclado |
+| **Grave** | Puede completarla, pero con mucha dificultad | Contraste insuficiente en texto, foco invisible, encabezados desordenados |
+| **Moderado** | Molesta o confunde, pero no impide | Enlaces con texto genérico, idioma de la página sin declarar |
+| **Menor** | Mejora recomendable | Landmarks duplicados sin nombre |
+
+Se parte del impacto que asigna axe-core (critical, serious, moderate, minor) y se ajusta con estas reglas:
+- Si el hallazgo está en una página del camino crítico (`--critical`) o en un formulario, sube un nivel (sin pasar de Bloqueante).
+- Si afecta a la navegación principal o a un elemento de plantilla, sube un nivel.
+
+### 6.2 Esfuerzo (quién lo arregla y cuánto cuesta)
+
+| Tipo | Quién lo arregla | Ejemplos |
+|---|---|---|
+| **Contenido** | Quien edita la web, sin programar | Textos alternativos, texto de enlaces, títulos de página |
+| **Estilo** | Cambio de CSS | Contraste, foco visible, tamaño de objetivos táctiles |
+| **Estructura** | Cambio de HTML | Encabezados, etiquetas de formulario, landmarks, idioma |
+| **Interacción** | Desarrollo en JavaScript | Modales, menús desplegables, carruseles, componentes a medida |
+
+### 6.3 Alcance
+
+- **Plantilla:** el mismo fallo, en el mismo componente, aparece en el 80% o más de las páginas analizadas. Se presenta como "arreglarlo una vez corrige N páginas".
+- **Repetido:** aparece en varias páginas pero no en todas.
+- **Puntual:** solo en una página.
+
+Para detectar el mismo componente se compara la regla de axe y un selector normalizado (sin índices ni IDs generados).
+
+### 6.4 Orden en el informe
+
+1. Bloqueantes, y dentro de ellos primero los de plantilla y los de menor esfuerzo.
+2. Graves, con el mismo criterio.
+3. Moderados y menores.
+
+El informe abre con una sección de **"Por dónde empezar"**: los cinco hallazgos con mejor relación entre impacto y esfuerzo. Es la respuesta para un equipo con poco presupuesto.
+
+---
+
+## 7. Qué auditamos
+
+Referencia: WCAG 2.2, niveles A y AA (55 criterios). Es también la base web de EN 301 549 v4.1.1, la norma europea publicada en septiembre de 2026 que sirve de referencia para la EAA. Ojo: cumplir WCAG 2.2 AA no equivale a cumplir EN 301 549 entera, que tiene requisitos adicionales. El informe nunca dice "cumple EN 301 549" ni "cumple la EAA".
+
+Los apartados 7.1 a 7.7 son la base de la priorización. El apartado 7.9 completa la cobertura hasta los 55 criterios.
+
+La columna "Auto" indica si axe-core lo detecta de forma fiable (Sí), en parte (Parcial) o si requiere revisión humana (No). Lo que no es automático alimenta la lista de comprobaciones manuales.
+
+Nota: el criterio 4.1.1 (Procesamiento) está obsoleto en WCAG 2.2. No se reporta.
+
+### 7.1 Navegación y teclado
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 2.1.1 Teclado | Todo lo interactivo funciona con teclado | No |
+| 2.1.2 Sin trampas de teclado | Se puede entrar y salir de cada componente | No |
+| 2.4.1 Evitar bloques | Enlace para saltar al contenido o landmarks | Parcial |
+| 2.4.2 Título de página | Cada página tiene un título único y descriptivo | Parcial |
+| 2.4.3 Orden del foco | El foco sigue un orden lógico | No |
+| 2.4.7 Foco visible | Siempre se ve dónde está el foco | No |
+| 2.4.11 Foco no oculto (2.2) | El foco no queda tapado por cabeceras fijas o banners | No |
+| 3.2.1 Al recibir el foco | El foco no provoca cambios inesperados | No |
+| 3.2.3 Navegación coherente | El menú está en el mismo orden en todas las páginas | No |
+
+### 7.2 Contraste y color
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 1.4.3 Contraste mínimo | 4,5:1 en texto normal, 3:1 en texto grande | Parcial (falla con texto sobre imágenes o degradados) |
+| 1.4.11 Contraste no textual | 3:1 en bordes de campos, iconos con función, indicador de foco | No |
+| 1.4.1 Uso del color | El color no es la única forma de transmitir información (enlaces, errores, estados) | No |
+
+### 7.3 Estructura y jerarquía
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 1.3.1 Información y relaciones | Encabezados, listas, tablas y landmarks con el marcado correcto | Parcial |
+| 1.3.2 Secuencia con significado | El orden de lectura tiene sentido | No |
+| 2.4.6 Encabezados y etiquetas | Los encabezados describen su contenido | No |
+| 3.1.1 Idioma de la página | Atributo `lang` correcto | Sí |
+| 3.1.2 Idioma de las partes | Fragmentos en otro idioma marcados | No |
+
+### 7.4 Imágenes y multimedia
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 1.1.1 Contenido no textual | Imágenes con alternativa; decorativas con `alt=""` | Parcial (detecta que falta, no si es buena) |
+| 1.2.2 Subtítulos | Vídeos con subtítulos | No |
+| 1.4.2 Control del audio | El audio automático se puede parar | No |
+| 2.2.2 Pausar, detener, ocultar | Carruseles y vídeos automáticos se pueden pausar | No |
+
+### 7.5 Enlaces y botones
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 2.4.4 Propósito de los enlaces | Se entiende adónde lleva cada enlace (nada de "pincha aquí" sueltos) | Parcial |
+| 4.1.2 Nombre, función, valor | Botones, enlaces y controles tienen nombre accesible | Sí |
+| 2.5.3 Etiqueta en el nombre | El nombre accesible incluye el texto visible | Parcial |
+| 2.5.8 Tamaño del objetivo (2.2) | Objetivos táctiles de al menos 24×24 px o con espacio suficiente | Parcial |
+
+### 7.6 Formularios
+
+Son el punto donde más conversión se pierde: reservas, compras, contacto.
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 3.3.2 Etiquetas o instrucciones | Cada campo tiene etiqueta visible y asociada | Parcial |
+| 1.3.5 Propósito de los campos | `autocomplete` en datos personales | Parcial |
+| 3.3.1 Identificación de errores | Los errores se indican en texto, no solo con color | No |
+| 3.3.3 Sugerencias ante errores | El mensaje explica cómo corregirlo | No |
+| 3.3.7 Entrada redundante (2.2) | No se piden dos veces los mismos datos | No |
+| 3.3.8 Autenticación accesible (2.2) | Sin captchas cognitivos sin alternativa; se puede pegar la contraseña | No |
+| 4.1.3 Mensajes de estado | Confirmaciones y errores se anuncian al lector de pantalla | No |
+
+### 7.7 Adaptabilidad y movimiento
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 1.4.4 Cambio de tamaño del texto | Al 200% no se pierde contenido | No |
+| 1.4.10 Reflujo | A 320 px de ancho no hay scroll horizontal | No |
+| 1.4.12 Espaciado del texto | Al aumentar interlineado y espaciado no se corta texto | No |
+| 1.3.4 Orientación | Funciona en vertical y horizontal | No |
+| 2.2.1 Tiempo ajustable | Las sesiones con tiempo límite avisan y se pueden ampliar | No |
+| 2.5.7 Movimientos de arrastre (2.2) | Los sliders (precio, fechas) tienen alternativa sin arrastrar | No |
+
+### 7.8 Más allá de WCAG (criterio propio)
+
+No son incumplimientos normativos y el informe los presenta como recomendaciones, separados del resto. Es la parte que ningún escáner cubre:
+- **Significado del color e iconos:** colores o iconos que inducen a una lectura equivocada (un icono de alerta junto a un resultado positivo, rojo para algo que no es un error).
+- **Carga cognitiva:** pasos innecesarios, instrucciones largas, demasiadas opciones en un mismo punto.
+- **Banner de cookies:** si bloquea el contenido, si atrapa el foco o si se puede cerrar con teclado.
+- **Movimiento:** si la web respeta `prefers-reduced-motion`.
+- **Modo de alto contraste:** si la web sigue siendo usable con los colores forzados del sistema (modo de contraste de Windows); que no desaparezcan iconos, bordes de campos ni el foco.
+
+### 7.9 Resto de criterios A y AA
+
+Completan la cobertura. Casi todos son manuales y muchos solo aplican si existe el componente; si no se detecta, la matriz los marca como "No aplica (pendiente de confirmar)".
+
+| Criterio | Qué comprobar | Auto |
+|---|---|---|
+| 1.2.1 Solo audio y solo vídeo | Transcripción o alternativa para audio o vídeo sin sonido | No |
+| 1.2.3 Audiodescripción o alternativa (A) | Alternativa a la información visual del vídeo | No |
+| 1.2.4 Subtítulos en directo | Subtítulos en emisiones en directo | No |
+| 1.2.5 Audiodescripción (AA) | Audiodescripción en vídeos pregrabados con información visual relevante | No |
+| 1.3.3 Características sensoriales | Las instrucciones no dependen solo de forma, posición o sonido ("pulsa el botón de la derecha") | No |
+| 1.4.5 Imágenes de texto | No se usa texto dentro de imágenes cuando podría ser texto real | No |
+| 1.4.13 Contenido al pasar el cursor o al recibir el foco | Tooltips y submenús se pueden cerrar con Escape, se puede pasar el cursor por encima y no desaparecen solos | No |
+| 2.1.4 Atajos de una tecla | Los atajos de un solo carácter se pueden desactivar o reasignar | No |
+| 2.3.1 Tres destellos | Nada parpadea más de tres veces por segundo | No |
+| 2.4.5 Múltiples vías | Hay más de una forma de llegar a cada página (menú, búsqueda, mapa del sitio) | No |
+| 2.5.1 Gestos del puntero | Los gestos multipunto o de trazado tienen alternativa con un solo toque | No |
+| 2.5.2 Cancelación del puntero | Las acciones se ejecutan al soltar, no al pulsar | No |
+| 2.5.4 Activación por movimiento | Lo que se activa agitando o inclinando el móvil tiene alternativa | No |
+| 3.2.2 Al introducir datos | Cambiar un campo no envía el formulario ni cambia de página sin avisar | No |
+| 3.2.4 Identificación coherente | Los mismos componentes se llaman igual en todas las páginas | No |
+| 3.2.6 Ayuda coherente (2.2) | Los mecanismos de ayuda (contacto, chat, FAQ) están en el mismo sitio en todas las páginas | No |
+| 3.3.4 Prevención de errores (legales, financieros, datos) | En reservas, pagos y contratos se puede revisar, corregir o cancelar antes de confirmar | No |
+
+### 7.10 Lo que la herramienta detecta pero no audita
+
+Se lista en el informe para que nadie lo dé por revisado:
+- **Contenido de terceros:** motores de reserva, pasarelas de pago, chats, mapas, widgets de reseñas. Se detectan por iframes y scripts de dominios externos. El informe avisa de que forman parte de la experiencia del usuario y de que su accesibilidad también cuenta, aunque la corrección dependa del proveedor.
+- **Documentos enlazados:** PDF, Word y otros. Se listan con su página de origen.
+- **Declaración de accesibilidad:** si hay un enlace a una página de accesibilidad (por texto o URL) y si incluye una forma de contacto para comunicar problemas. Se informa de si existe, no de si su contenido es correcto.
+
+---
+
+## 8. Comprobaciones manuales
+
+La herramienta genera una lista con casillas. Unas se incluyen siempre y otras solo si se detecta el componente. Cada comprobación lleva: qué hacer, qué tiene que pasar, qué criterio comprueba y cuánto tiempo aproximado lleva.
+
+### 8.1 Siempre
+
+**Navegación con teclado (en las páginas principales y en el camino crítico):**
+1. Recorrer la página con Tab y Mayús+Tab de principio a fin.
+2. El primer Tab muestra un enlace para saltar al contenido, y funciona.
+3. El foco se ve siempre, con contraste suficiente, y nunca queda tapado por una cabecera fija o un banner.
+4. El orden del foco sigue el orden visual y de lectura.
+5. Todo lo que se puede pulsar con el ratón se puede activar con Intro o Espacio.
+6. Los menús desplegables se abren y se cierran con teclado y se recorren con Tab o con las flechas.
+7. Escape cierra menús, modales y desplegables, y el foco vuelve al elemento que los abrió.
+8. No hay trampas: se puede salir de cada componente (mapas, vídeos, widgets de terceros).
+9. Ningún elemento cambia de página o de contexto solo con recibir el foco.
+
+**Zoom y reflujo:**
+10. Zoom del navegador al 200%: no se pierde contenido ni se solapan textos.
+11. Ventana a 320 px de ancho (o zoom al 400%): no hay scroll horizontal y el menú sigue siendo usable.
+12. Aplicar espaciado de texto aumentado (bookmarklet de text spacing): no se corta texto.
+
+**Contenido:**
+13. Revisar una muestra de textos alternativos: describen la función de la imagen y no repiten el texto de al lado.
+14. Leer la lista de enlaces fuera de contexto (con el rotor del lector de pantalla o una extensión): cada uno se entiende solo.
+15. Revisar el esquema de encabezados (con una extensión): cuenta la estructura de la página.
+16. Buscar información transmitida solo con color.
+
+**Lector de pantalla (en el camino crítico):**
+17. Con NVDA y Chrome o Firefox (Windows), recorrer el camino crítico: el contenido se anuncia en un orden lógico, los controles tienen nombre y función, y los cambios (errores, confirmaciones, contenido cargado) se anuncian.
+18. Con VoiceOver y Safari en iPhone, repetir el camino crítico en móvil.
+
+**Móvil:**
+19. En un móvil real, completar el camino crítico: objetivos táctiles cómodos, sin gestos obligatorios, funciona en horizontal.
+
+**Pantalla y movimiento:**
+20. Activar el modo de contraste de Windows (colores forzados): siguen viéndose iconos, bordes de campos y foco.
+21. Activar "reducir movimiento" en el sistema: las animaciones se reducen o desaparecen.
+22. Pasar el cursor y el foco por tooltips y submenús: se pueden cerrar con Escape y no desaparecen al mover el cursor hacia ellos.
+
+**Coherencia:**
+23. Comparar dos o tres páginas: el menú, los nombres de los componentes y la ayuda (contacto, chat) están en el mismo sitio y se llaman igual.
+
+### 8.2 Si se detecta
+
+| Componente detectado | Comprobación |
+|---|---|
+| Formulario | Enviarlo vacío y con datos erróneos: los errores se entienden, se anuncian, están junto al campo y dicen cómo corregirlo. El foco va al primer error o a un resumen. |
+| Modal o diálogo | Al abrir, el foco entra en el modal; no se puede tabular por detrás; Escape lo cierra; el foco vuelve al botón que lo abrió. |
+| Carrusel o slider | Se puede pausar; las flechas tienen nombre; funciona con teclado. |
+| Vídeo | Tiene subtítulos; no se reproduce solo con sonido; tiene controles accesibles. |
+| Audio automático | Se puede parar en los primeros segundos. |
+| Selector de fechas o rango | Se puede usar con teclado y existe alternativa sin arrastrar. |
+| Mapa o iframe de terceros | No atrapa el foco; tiene título; hay una alternativa en texto (dirección). |
+| Banner de cookies | Se puede aceptar y rechazar con teclado; no tapa el foco; no impide leer la página con lector de pantalla. |
+| Tiempo límite (sesión de reserva o pago) | Avisa antes de caducar y permite ampliar el tiempo. |
+| Proceso de reserva, compra o pago | Antes de confirmar se puede revisar, corregir y cancelar. Los datos ya introducidos no se piden otra vez. |
+| Atajos de teclado | Si hay atajos de una sola tecla, se pueden desactivar. |
+| Contenido de terceros | Repetir la navegación con teclado dentro del motor de reserva, la pasarela de pago o el chat. |
+| Contenido en otro idioma | Está marcado con `lang`. |
+| Inicio de sesión o captcha | Hay una alternativa al captcha visual y se puede pegar la contraseña. |
+| Animaciones | Se reducen con `prefers-reduced-motion`. |
+
+Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-modal]`, `video`, `audio`, `iframe`, `input[type=date]`, `[role=slider]`) y por patrones frecuentes (clases de carrusel conocidas, banners de las plataformas de cookies más comunes).
+
+---
+
+## 9. Peso de página
+
+Se registra por página y viewport:
+- Peso total transferido.
+- Desglose por tipo: imágenes, scripts, fuentes, CSS, otros.
+- Número de peticiones.
+- Dominios de terceros y su peso.
+- Las cinco peticiones más pesadas.
+
+El informe lo presenta como información y con recomendaciones concretas (imágenes sin formato moderno, imágenes más grandes de lo que se muestran, scripts de terceros pesados). No se calculan emisiones de CO2 en la v0.1. No se da ninguna nota ni ninguna cifra de "ahorro" estimado.
+
+---
+
+## 10. Informe
+
+### 10.1 Estructura de `report.html`
+
+1. **Resumen:** web analizada, fecha, muestra de páginas y por qué entró cada una, viewports, aviso visible sobre los límites del análisis automático.
+2. **Por dónde empezar:** los cinco hallazgos prioritarios.
+3. **Hallazgos:** agrupados por nivel de impacto. Cada hallazgo incluye:
+   - Título en lenguaje claro.
+   - Criterio WCAG y nivel.
+   - A quién afecta (teclado, lector de pantalla, baja visión, daltonismo, discapacidad cognitiva, móvil).
+   - Impacto, esfuerzo y alcance.
+   - En cuántas páginas aparece y cuántas veces.
+   - Cómo se arregla, con un ejemplo de código cuando aplique.
+   - Ejemplos de elementos afectados (máximo cinco, desplegables), con selector y fragmento de HTML.
+4. **Más allá de WCAG:** recomendaciones del apartado 7.8, si las hay.
+5. **Comprobaciones manuales:** lista con casillas, generada según el apartado 8.
+6. **Matriz de cobertura:** los 55 criterios con su veredicto (apartado 10.4).
+7. **Lo que no se ha auditado:** contenido de terceros, documentos enlazados y estado de la declaración de accesibilidad (apartado 7.10).
+8. **Peso de página.**
+9. **Metodología:** herramientas y versiones, cómo se eligió la muestra, entorno de pruebas manuales (navegadores, lectores de pantalla y dispositivos usados), qué no cubre el análisis.
+
+### 10.2 Requisitos del propio informe
+
+- Un único archivo HTML autocontenido (CSS en línea, sin dependencias externas), para que se pueda enviar por correo o subir a cualquier sitio.
+- WCAG 2.2 AA: encabezados correctos, landmarks, enlaces internos a cada sección, detalles desplegables con `<details>`, contraste suficiente, imprimible.
+- Las casillas de comprobación manual pueden guardar su estado en el navegador, envuelto en try/catch.
+- Debe pasar su propia auditoría sin errores.
+- Pie de página en todos los informes: "Generated with Less Human, More Human, an open-source tool by Gala Hidalgo, Gorgona Studio", con enlace al repositorio. También en la versión impresa.
+- Metadatos del HTML: `<meta name="generator" content="Less Human, More Human (Gorgona Studio)">`.
+
+### 10.3 `report.json`
+
+Los mismos datos que el HTML, sin formato, para reutilizarlos en otras herramientas.
+
+### 10.4 Matriz de cobertura y veredictos
+
+Es lo que convierte el resultado del análisis en una auditoría completa. Cada uno de los 55 criterios tiene un veredicto:
+
+| Veredicto | Cuándo |
+|---|---|
+| **No cumple** | Hay al menos un fallo confirmado (automático o manual) |
+| **Cumple** | La auditora lo ha verificado y no hay fallos |
+| **No aplica** | No existe el contenido al que se refiere (por ejemplo, no hay vídeo) |
+| **Pendiente** | Requiere revisión humana y todavía no se ha hecho |
+
+Cómo se rellena:
+1. La herramienta precompleta lo que puede: "No cumple" si axe-core encontró fallos, "No aplica (pendiente de confirmar)" si no detectó el componente, y "Pendiente" en el resto. Nunca marca "Cumple" por su cuenta, porque que axe no encuentre fallos no significa que no los haya.
+2. La auditora abre el informe, hace las comprobaciones manuales y cambia el veredicto de cada criterio, con una nota opcional.
+3. El estado se guarda en el navegador (try/catch) y se puede exportar a JSON.
+4. Un modo "versión final" oculta los controles de edición y deja el informe listo para entregar o imprimir.
+
+El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno "Pendiente", el informe lo indica como auditoría incompleta.
+
+---
+
+## 11. Pruebas
+
+- **Web con errores conocidos:** la demo Before and After de W3C WAI (versión "inaccesible"). La herramienta tiene que encontrar los errores automatizables documentados.
+- **Web bien hecha:** la versión accesible de la misma demo. No debe haber falsos positivos graves.
+- **El propio informe:** se audita con la herramienta.
+- **Casos límite:** web sin sitemap, sitemap con más páginas que `--max-pages`, página que da error 404 o tarda demasiado (se registra y se continúa), página con banner de cookies que tapa todo.
+- Pruebas unitarias para la agrupación, la detección de plantilla y la priorización, con resultados de axe guardados como datos de prueba.
+
+---
+
+## 12. Definición de terminado (v0.1)
+
+- [ ] `npx less-human-more-human <url>` funciona en una máquina limpia.
+- [ ] Selecciona una muestra representativa a partir del sitemap (apartado 5.1).
+- [ ] La matriz de cobertura incluye los 55 criterios y permite completar y exportar los veredictos (apartado 10.4).
+- [ ] Lista el contenido de terceros, los documentos enlazados y el estado de la declaración de accesibilidad.
+- [ ] Agrupa, detecta plantilla y prioriza según el apartado 6.
+- [ ] Genera las comprobaciones manuales según el apartado 8.
+- [ ] Registra el peso de página.
+- [ ] El informe HTML cumple el apartado 10 y pasa su propia auditoría.
+- [ ] Pasa las pruebas del apartado 11.
+- [ ] README completo, licencia MIT y `.gitignore`.
+- [ ] Informe de ejemplo publicado en GitHub Pages.
+- [ ] Release v0.1.0 en GitHub y paquete publicado en npm.
+
+---
+
+## 13. Forma de trabajar en este repo
+
+- Avanzar por partes y no pasar a la siguiente hasta que la anterior funcione y tenga pruebas.
+- Un commit por cada cambio que funcione, con un mensaje claro en inglés y en imperativo ("Add template detection").
+- No añadir dependencias sin explicar por qué.
+- No subir nunca archivos `.env`, claves ni informes de webs de clientes.
+- Si una decisión no está en este documento, preguntar antes de inventarla.
+
+---
+
+## 14. Decisiones pendientes
+
+- Idioma del informe en la v0.1: inglés, español o los dos.
+- ~~Nombre del paquete en npm~~ Resuelto: `less-human-more-human` está libre (16 de noviembre de 2026). Publicarlo pronto, aunque sea con una v0.0.1 mínima, para reservarlo.
+- Licencia: MIT (propuesta).
+- Umbral para considerar un fallo de plantilla (propuesta: 80% de las páginas).

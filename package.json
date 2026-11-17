@@ -1,0 +1,30 @@
+{
+  "name": "less-human-more-human",
+  "version": "0.0.1",
+  "description": "Accessibility audits that leave the repetitive checks to the machine and the judgement to people. WCAG 2.2 A/AA. In development.",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "wcag22",
+    "audit",
+    "axe-core",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Gala Hidalgo, Gorgona Studio"
+  },
+  "type": "module",
+  "bin": {
+    "less-human-more-human": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
+}

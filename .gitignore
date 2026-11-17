@@ -1,0 +1,6 @@
+node_modules/
+.env
+.env.*
+lhmh-report/
+dist/
+.DS_Store
