@@ -112,7 +112,7 @@
   "cli.page_findings_other": "{total} hallazgos ({breakdown})",
   "cli.findings_summary_one": "Hallazgos: 1 ({breakdown})",
   "cli.findings_summary_other": "Hallazgos: {total} ({breakdown})",
-  "cli.progress_left": "(quedan unos {time})",
+  "cli.progress_left": "(quedan aprox. {time})",
   "cli.duration_min": "{m} min {s} s",
   "cli.duration_s": "{s} s",
   "cli.time_summary": "Tiempo real: {actual} (primera estimación: {estimated}).",
