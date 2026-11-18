@@ -144,7 +144,7 @@
   "context.form": "Solo los elementos de formularios.",
   "manual.kb-tab-walk.name": "Recorrer la página con Tab",
   "manual.kb-tab-walk.do": "Recorre la página de principio a fin con Tab y Mayús+Tab.",
-  "manual.kb-tab-walk.expect": "Llegas a todos los enlaces, botones y campos, y nunca te quedas atascada.",
+  "manual.kb-tab-walk.expect": "Se llega a todos los enlaces, botones y campos, y el foco nunca se queda atascado.",
   "manual.kb-skip-link.name": "Enlace para saltar al contenido",
   "manual.kb-skip-link.do": "Pulsa Tab una vez al cargar la página.",
   "manual.kb-skip-link.expect": "Aparece un enlace para saltar al contenido y funciona.",
@@ -349,5 +349,9 @@
   "rule.lhmh-menu-outside-nav.what": "Un grupo de enlaces que funciona como menú no está dentro de un elemento nav (ni de role=\"navigation\"). Quien usa un lector de pantalla no puede saltar a él desde la lista de bloques de la página, y nada le dice que es la navegación de la web.",
   "rule.lhmh-menu-outside-nav.who": "Personas que usan un lector de pantalla o se mueven por la página por bloques (landmarks).",
   "rule.lhmh-menu-outside-nav.fix": "Envuelve el menú en un elemento nav, con aria-label si hay más de uno, por ejemplo <nav aria-label=\"Principal\">…</nav>.",
-  "wcag.2.4.1": "Evitar bloques"
+  "wcag.2.4.1": "Evitar bloques",
+  "cli.cookie_none": "Aviso: no se encontró ningún banner de cookies, o no se pudo reconocer. Si la web tiene uno, compruébalo a mano.",
+  "cli.cookie_found": "Banner de cookies: encontrado en {pages} de {total} páginas ({platform}).",
+  "cli.cookie_generic": "reconocido por sus señales",
+  "cli.cookie_details": "Tapa buena parte de la pantalla en {covers} páginas, es lo primero en el orden de tabulación en {first} y se puede cerrar con el teclado en {closable} (de {pages})."
 }

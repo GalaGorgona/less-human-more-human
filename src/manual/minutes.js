@@ -53,7 +53,7 @@ export const MINUTES = {
   'audio-autoplay': { minutes: 2 },
   'date-range': { minutes: 8 },
   'embed-focus': { minutes: 5 },
-  'cookie-banner': { minutes: 6 },
+  'cookie-banner': { minutes: 2 },
   'third-party-keyboard': { minutes: 10 },
   'language-parts': { minutes: 6 },
   'login-captcha': { minutes: 6 },
@@ -68,4 +68,4 @@ export const MINUTES = {
   'review': { minutes: 3 },
 };
 // When the signal is there, the full check replaces the quick one.
-export const MINUTES_IF_PRESENT = { 'time-limit': { minutes: 6 }, 'process-review': { minutes: 12 } };
+export const MINUTES_IF_PRESENT = { 'time-limit': { minutes: 6 }, 'process-review': { minutes: 12 }, 'cookie-banner': { minutes: 6 } };

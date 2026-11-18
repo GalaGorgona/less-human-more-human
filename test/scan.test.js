@@ -75,7 +75,7 @@ test('saves findings.json with the findings of both viewports merged', async () 
   assert.match(r.stdout, /Findings by impact level \(2 in total\)/);
   assert.match(r.stdout, /Where to start/);
   assert.match(r.stdout, /Manual checks: \d+ \(about/);
-  assert.match(r.stdout, /Check if it exists: 5/);
+  assert.match(r.stdout, /Check if it exists: 6/);
   const { findings, summary, startHere, manual, components } = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
   const byRule = Object.fromEntries(findings.map((f) => [f.rule, f]));
   assert.deepEqual(byRule['button-name'].viewports, ['mobile']);
@@ -86,6 +86,8 @@ test('saves findings.json with the findings of both viewports merged', async () 
   assert.deepEqual(startHere.flatMap((e) => e.ids).sort(), findings.map((f) => f.id).sort());
   assert.ok(manual.checks.length > 25 && manual.totalMinutes > 0, 'the manual checks are saved');
   assert.deepEqual(components, {}, 'this page has no components');
+  assert.match(r.stdout, /no cookie banner was found/i);
+  assert.deepEqual(JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8')).cookieBanner, { found: false, pages: 0, of: 1, platforms: [] });
 });
 
 test('invalid URL and invalid viewport are rejected', async () => {

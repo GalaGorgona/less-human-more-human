@@ -104,7 +104,7 @@ export async function run(argv) {
   const rawFile = path.join(outDir, 'raw-results.json');
   const findingsFile = path.join(outDir, 'findings.json');
   await writeFile(rawFile, JSON.stringify(data, null, 2));
-  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, summary: analysis.summary, startHere: analysis.startHere, findings: analysis.findings, components: analysis.components.byPage, manual: analysis.manual }, null, 2));
+  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, summary: analysis.summary, startHere: analysis.startHere, findings: analysis.findings, components: analysis.components.byPage, cookieBanner: analysis.cookieBanner, manual: analysis.manual }, null, 2));
 
   console.log(formatSummary(data, analysis, t));
   console.log(`\n${t('cli.raw_saved', { file: rawFile })}`);

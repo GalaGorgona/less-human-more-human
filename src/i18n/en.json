@@ -349,5 +349,9 @@
   "rule.lhmh-menu-outside-nav.what": "A group of links that works as a menu is not inside a nav element (or role=\"navigation\"). Screen reader users cannot jump to it from the list of landmarks, and nothing tells them it is the site navigation.",
   "rule.lhmh-menu-outside-nav.who": "People who use a screen reader or move around the page by landmarks.",
   "rule.lhmh-menu-outside-nav.fix": "Wrap the menu in a nav element, with an aria-label if there is more than one, for example <nav aria-label=\"Main\">…</nav>.",
-  "wcag.2.4.1": "Bypass Blocks"
+  "wcag.2.4.1": "Bypass Blocks",
+  "cli.cookie_none": "Warning: no cookie banner was found, or it could not be recognised. If the site has one, check it by hand.",
+  "cli.cookie_found": "Cookie banner: found on {pages} of {total} pages ({platform}).",
+  "cli.cookie_generic": "recognised by its signals",
+  "cli.cookie_details": "It covers a big part of the screen on {covers} pages, it is first in the tab order on {first} and it can be closed with the keyboard on {closable} (of {pages})."
 }

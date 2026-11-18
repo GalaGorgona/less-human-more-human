@@ -4,7 +4,7 @@ import axe from 'axe-core';
 import { CRITERIA, CRITERIA_A, CRITERIA_AA } from '../src/wcag/criteria.js';
 import { CHECKS, GROUPS } from '../src/manual/checks.js';
 import { MINUTES, MINUTES_IF_PRESENT } from '../src/manual/minutes.js';
-import { buildManual, pageSets, reviewChecks, componentsSummary } from '../src/manual/generate.js';
+import { buildManual, pageSets, reviewChecks, componentsSummary, cookieBannerSummary } from '../src/manual/generate.js';
 import { AXE_TAGS } from '../src/scan/axeConfig.js';
 import { dictionary } from '../src/i18n/index.js';
 
@@ -74,7 +74,7 @@ test('without any component: the fixed checks, and the quick "check if it exists
   const m = buildManual(data([pg('/', 'home', ['home', 'entered']), pg('/a', 'single', [])]));
   const fixed = CHECKS.filter((c) => c.when === 'always');
   assert.equal(m.checks.filter((c) => ['keyboard', 'zoom', 'content', 'screenreader', 'mobile', 'display', 'consistency', 'more'].includes(c.group)).length, fixed.length);
-  assert.deepEqual(m.checks.filter((c) => c.group === 'exists').map((c) => c.id).sort(), ['live-captions', 'motion-actuation', 'process-review', 'shortcuts', 'time-limit']);
+  assert.deepEqual(m.checks.filter((c) => c.group === 'exists').map((c) => c.id).sort(), ['cookie-banner', 'live-captions', 'motion-actuation', 'process-review', 'shortcuts', 'time-limit']);
   assert.equal(m.checks.filter((c) => c.group === 'component').length, 0);
   assert.deepEqual(by(m, 'time-limit').reason, { code: 'exists' });
   assert.equal(m.totalMinutes, m.checks.reduce((n, c) => n + c.minutes, 0));
@@ -174,4 +174,14 @@ test('every component that can trigger a check has a name in both languages', ()
   const ids = new Set(CHECKS.map((c) => c.when).filter((w) => !['always', 'exists', 'multilingual', 'process'].includes(w)));
   for (const extra of ['payment', 'language-switcher']) ids.add(extra);
   for (const id of ids) assert.ok(en[`component.${id}`] && es[`component.${id}`], `component.${id}`);
+});
+
+test('cookie banner: found on some pages, with what the keyboard test says; or a warning when none was found', () => {
+  const banner = (extra) => ({ 'cookie-banner': { count: 1, platform: 'generic', coverage: 0.1, covers: false, reachableWithKeyboard: true, firstInTabOrder: false, closableWithKeyboard: true, ...extra } });
+  const d = data([pg('/', 'home', ['home'], banner()), pg('/a', 'single', [], banner({ covers: true, firstInTabOrder: true, closableWithKeyboard: false })), pg('/b', 'single', [])]);
+  assert.deepEqual(cookieBannerSummary(d), { found: true, pages: 2, of: 3, platforms: ['generic'], covers: 1, firstInTabOrder: 1, reachableWithKeyboard: 2, closableWithKeyboard: 1, notClosableWithKeyboard: 1 });
+  assert.deepEqual(cookieBannerSummary(data([pg('/', 'home', ['home'])])), { found: false, pages: 0, of: 1, platforms: [] });
+  assert.equal(by(buildManual(d), 'cookie-banner').group, 'component');
+  assert.equal(by(buildManual(d), 'cookie-banner').detail.closableWithKeyboard, false, 'closable only if it is so on every page');
+  assert.equal(by(buildManual(data([pg('/', 'home', ['home'])])), 'cookie-banner').group, 'exists', 'no banner found: check if it exists');
 });

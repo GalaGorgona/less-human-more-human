@@ -1,7 +1,16 @@
 // Detects the components that decide which manual checks apply (CLAUDE.md, sections 8.2 and 7.10).
-// `probeComponents` runs inside the page, so it must not use anything from this module.
 // It returns { id: detail } with only the components found, and `menuOutsideNav` apart, for the own finding.
-export function probeComponents() {
+
+// Text patterns of cookie banners, in Spanish, English, Catalan and Italian (as strings: they are also used inside the page).
+export const COOKIE_PATTERNS = {
+  words: 'cookie|galet(a|es)|consent|privacidad|privacitat|privacy|riservatezza|gdpr|rgpd|rastre|tracking',
+  accept: '\\b(accept|agree|allow|got it|ok|okay)\\b|acept|permitir|de acuerdo|entendido|accepta|d.acord|acconsent|accett|va bene|consenti|continuar|continua',
+  reject: 'reject|decline|refuse|deny|only (the )?(necessary|essential)|necessary only|rechaz|denegar|solo (las )?(necesarias|esenciales)|rebut|nom[eé]s (les )?necess|rifiut|solo (i )?necessari|nega',
+  config: 'settings|preferences|customi[sz]e|manage|configur|personaliz|preferencias|ajustes|gestion|administrar|opciones|prefer[eè]ncies|configuraci|impostazioni|preferenze|gestisci|personalizza',
+};
+
+// `probeComponents` runs inside the page, so it must not use anything from this module except what it is given.
+export function probeComponents(patterns) {
   const $$ = (sel, root = document) => { try { return [...root.querySelectorAll(sel)]; } catch { return []; } };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
@@ -57,21 +66,47 @@ export function probeComponents() {
   const widgetHosts = [...new Set($$('script[src]').map((s) => hostOf(s.src)).filter((h) => h && h !== location.hostname && WIDGET.test(h)))];
   if (frames.length || widgetHosts.length) found('third-party', { count: frames.length + widgetHosts.length, hosts: [...new Set([...frameHosts, ...widgetHosts])] });
 
-  // Cookie banner of the common platforms, and whether it covers a big part of the screen.
+  // Cookie banner: a known platform, or any floating element about cookies or privacy that has accept, reject or settings buttons.
+  const re = (src) => new RegExp(src, 'i');
+  const WORDS = re(patterns.words);
+  const ACCEPT = re(patterns.accept);
+  const REJECT = re(patterns.reject);
+  const CONFIG = re(patterns.config);
+  const labelOf = (el) => ((el.tagName === 'INPUT' && el.value) || el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 80);
+  const controlsOf = (root) => $$('button, [role="button"], a, input[type=button], input[type=submit], summary', root).filter(visible);
   const BANNERS = [
     ['onetrust', '#onetrust-banner-sdk, #onetrust-consent-sdk'], ['cookiebot', '#CybotCookiebotDialog'], ['complianz', '#cmplz-cookiebanner-container, .cmplz-cookiebanner'],
     ['cookieyes', '.cky-consent-container'], ['cookie-law-info', '#cookie-law-info-bar'], ['iubenda', '#iubenda-cs-banner, .iubenda-cs-container'],
     ['osano', '.osano-cm-window'], ['cookie-notice', '#cookie-notice'], ['cookieconsent', '.cc-window'], ['cookiescript', '#cookiescript_injected'],
     ['termsfeed', '.termsfeed-com---nb'], ['usercentrics', '#usercentrics-root'], ['quantcast', '.qc-cmp2-container'],
-    ['generic', '[id*="cookie-banner" i], [class*="cookie-banner" i], [id*="cookie-consent" i], [class*="cookie-consent" i], [id*="cookies" i][role], [role="dialog"][aria-label*="cookie" i]'],
   ];
-  for (const [platform, selector] of BANNERS) {
-    const el = $$(selector).find(visible);
-    if (!el) continue;
-    const r = el.getBoundingClientRect();
-    const fixed = ['fixed', 'sticky'].includes(getComputedStyle(el).position);
-    found('cookie-banner', { count: 1, platform, covers: fixed && (r.width * r.height) / (innerWidth * innerHeight) >= 0.5 });
-    break;
+  let banner = null;
+  let platform = null;
+  for (const [name, selector] of BANNERS) {
+    banner = $$(selector).find(visible) ?? null;
+    if (banner) { platform = name; break; }
+  }
+  if (!banner) {
+    const candidates = [];
+    for (const el of $$('body *').slice(0, 6000)) {
+      const style = getComputedStyle(el);
+      const floating = style.position === 'fixed' || style.position === 'sticky' || (style.position === 'absolute' && parseInt(style.zIndex, 10) >= 100);
+      if (!floating && !el.matches('dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]')) continue;
+      const text = el.textContent || '';
+      if (text.length > 2000 || !WORDS.test(text) || !visible(el)) continue;
+      if (controlsOf(el).some((c) => { const l = labelOf(c); return ACCEPT.test(l) || REJECT.test(l) || CONFIG.test(l); })) candidates.push(el);
+    }
+    // The innermost one: the element that holds the text and the buttons, not a wrapper around it.
+    banner = candidates.find((el) => !candidates.some((o) => o !== el && el.contains(o))) ?? null;
+    if (banner) platform = 'generic';
+  }
+  if (banner) {
+    banner.setAttribute('data-lhmh-cookie', '1'); // so the scan can test the keyboard on it afterwards
+    const r = banner.getBoundingClientRect();
+    const w = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0));
+    const h = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+    const coverage = Math.round((w * h * 100) / (innerWidth * innerHeight)) / 100;
+    found('cookie-banner', { count: 1, platform, coverage, covers: coverage >= 0.25 });
   }
 
   const login = $$('input[type=password]').length;

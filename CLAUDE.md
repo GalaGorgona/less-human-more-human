@@ -440,6 +440,7 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 - **Formularios:** también grupos de campos con botón de enviar sin elemento `form`. Un buscador solo no cuenta.
 - **Modales:** también los botones que los abren (`aria-haspopup="dialog"`, `data-toggle="modal"`, `data-bs-toggle="modal"` y similares).
 - **Vídeo:** el vídeo de fondo (autoplay, en bucle o sin sonido, sin controles) se detecta aparte, para la comprobación de pausar (2.2.2). El audio o vídeo que se inicia solo con sonido también.
+- **Banner de cookies:** de las plataformas más comunes, o propio, por señales genéricas: un elemento fijo, pegajoso o encima del contenido (o un diálogo) con texto sobre cookies, consentimiento o privacidad y botones de aceptar, rechazar o configurar, con los patrones de texto en español, inglés, catalán e italiano. De cada banner se registra si tapa contenido (el 25% de la pantalla o más), si es lo primero en el orden de tabulación y si se puede cerrar con teclado (se prueba pulsando Tab hasta él y Intro en un botón de aceptar o rechazar). Si no se encuentra ninguno, el terminal y el JSON (`cookieBanner.found: false`) avisan de que no se encontró o no se pudo reconocer, y la comprobación pasa a "Comprueba si existe".
 - **Pago:** iframes y scripts de Stripe, PayPal, Redsys y similares, y campos `autocomplete="cc-*"`.
 - **Animaciones:** se buscan `@keyframes`, animaciones en marcha y reglas `prefers-reduced-motion`. Las hojas de estilo de otros dominios no se pueden leer, y el informe avisa de que esa comprobación puede estar incompleta.
 - **Otro idioma:** la comprobación sale siempre en webs multilingües o con selector de idioma, no por la presencia de atributos `lang`.
@@ -453,7 +454,7 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 - **Resultados `incomplete` de axe:** cada regla en la que axe no pudo decidir se convierte en una comprobación manual con los elementos concretos que hay que revisar (hasta cinco ejemplos, con su selector y su HTML).
 - **Páginas:** las comprobaciones de teclado se hacen en la página de inicio, en las del camino crítico y en una página por cada tipo de plantilla. Las de lector de pantalla y móvil, en el camino crítico (o en la página de inicio si no hay). Las de un componente, en las páginas donde se detectó.
 - **Tiempos:** los estima la herramienta y viven en un único archivo editable, `src/manual/minutes.js`. Algunas comprobaciones multiplican por el número de páginas.
-- **Datos:** `findings.json` guarda `components` (por página) y `manual` (lista, páginas, motivo y minutos de cada una).
+- **Datos:** `findings.json` guarda `components` (por página), `cookieBanner` (resumen) y `manual` (lista, páginas, motivo y minutos de cada una).
 
 ---
 

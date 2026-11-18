@@ -5,11 +5,18 @@ import { wcagFromTags } from '../analyze/normalize.js';
 
 const MAX_EXAMPLES = 5;
 
-// Joins the details of one component found in several viewports or pages: lists are joined, flags are OR-ed, numbers keep the largest.
+// Keys where one "no" is what matters: the banner counts as reachable or closable only if it is so everywhere it was tested.
+const ALL_MUST_PASS = ['reachableWithKeyboard', 'closableWithKeyboard'];
+
+// Joins the details of one component found in several viewports or pages: lists are joined, flags are OR-ed
+// (except ALL_MUST_PASS, which are AND-ed, with null meaning "unknown"), numbers keep the largest.
 function mergeDetail(a = {}, b = {}) {
   const out = { ...a };
   for (const [key, value] of Object.entries(b)) {
-    if (Array.isArray(value)) out[key] = [...new Set([...(out[key] ?? []), ...value])];
+    if (ALL_MUST_PASS.includes(key)) {
+      const before = out[key];
+      out[key] = !(key in out) || before === null ? value : value === null ? before : before && value;
+    } else if (Array.isArray(value)) out[key] = [...new Set([...(out[key] ?? []), ...value])];
     else if (typeof value === 'boolean') out[key] = (out[key] ?? false) || value;
     else if (typeof value === 'number') out[key] = Math.max(out[key] ?? 0, value);
     else out[key] ??= value;
@@ -147,4 +154,24 @@ export function componentsSummary(data) {
     for (const id of Object.keys(found)) pagesPer[id] = (pagesPer[id] ?? 0) + 1;
   }
   return { byPage, pagesPer };
+}
+
+// The cookie banner over the pages analysed, for the JSON and the terminal. found: false means that none was found
+// or that it could not be recognised.
+export function cookieBannerSummary(data) {
+  const pages = analysedPages(data);
+  const withBanner = pages.map((p) => pageComponents(p)['cookie-banner']).filter(Boolean);
+  const count = (fn) => withBanner.filter(fn).length;
+  if (!withBanner.length) return { found: false, pages: 0, of: pages.length, platforms: [] };
+  return {
+    found: true,
+    pages: withBanner.length,
+    of: pages.length,
+    platforms: [...new Set(withBanner.map((b) => b.platform))],
+    covers: count((b) => b.covers),
+    firstInTabOrder: count((b) => b.firstInTabOrder),
+    reachableWithKeyboard: count((b) => b.reachableWithKeyboard),
+    closableWithKeyboard: count((b) => b.closableWithKeyboard === true),
+    notClosableWithKeyboard: count((b) => b.closableWithKeyboard === false),
+  };
 }

@@ -19,6 +19,13 @@ const routes = {
   '/dates': page('Dates', '<label>Date <input type="date"></label><div role="slider" aria-valuenow="1" tabindex="0" aria-label="s"></div>'),
   '/embed': page('Embed', '<iframe title="map" src="https://www.google.com/maps/embed?pb=1" width="10" height="10"></iframe>'),
   '/cookies': page('Cookies', '<div id="onetrust-banner-sdk" style="position:fixed;left:0;top:0;width:100%;height:100%;background:#fff">Cookies <button>OK</button></div>'),
+  '/cookies-es': page('Cookies ES', '<a href="/x">Link</a><div style="position:fixed;bottom:0;left:0;right:0;background:#eee;padding:8px">Usamos cookies para mejorar tu experiencia. <button onclick="this.parentElement.remove()">Aceptar</button> <button>Rechazar</button> <button>Configurar</button></div>'),
+  '/cookies-ca': page('Cookies CA', '<div style="position:fixed;top:0;left:0;right:0;background:#eee">Utilitzem galetes. <button onclick="this.parentElement.remove()">Accepta</button> <button>Només les necessàries</button></div><a href="/x">Link</a>'),
+  '/cookies-it': page('Cookies IT', '<div role="dialog" aria-label="c" style="position:sticky;bottom:0;background:#eee">Questo sito usa i cookie. <button onclick="this.parentElement.remove()">Accetta tutto</button> <button>Rifiuta</button> <button>Impostazioni</button></div>'),
+  '/cookies-divs': page('Cookies divs', '<div style="position:fixed;bottom:0;left:0;right:0;background:#eee">We use cookies. <div role="button" style="display:inline-block">Accept</div></div><a href="/x">Link</a>'),
+  '/cookies-late': page('Cookies late', '<script>setTimeout(()=>{document.body.insertAdjacentHTML("beforeend","<div style=\\"position:fixed;bottom:0;left:0;right:0\\">We use cookies. <button>Accept</button></div>")},800)</script>'),
+  '/cookies-stuck': page('Cookies stuck', '<div style="position:fixed;bottom:0;left:0;right:0;background:#eee">We use cookies. <button>Accept all</button></div>'),
+  '/privacy-header': page('Privacy header', '<div style="position:fixed;top:0;left:0;right:0;background:#eee"><a href="/privacy">Privacy policy</a> <a href="/contact">Contact</a></div>'),
   '/cookies-small': page('Cookies small', '<div id="CybotCookiebotDialog" style="position:fixed;bottom:0;left:0;width:200px;height:50px">Cookies</div>'),
   '/login': page('Login', '<form><label>Password <input type="password" name="p"></label><div class="g-recaptcha" data-sitekey="k"></div></form>'),
   '/pay': page('Pay', '<iframe title="pay" src="https://js.stripe.com/v3/elements-inner.html"></iframe>'),
@@ -83,9 +90,36 @@ test('video: normal video and embedded video apart from the background video; au
   assert.equal(a['autoplay-media'].count, 1);
 });
 
-test('cookie banner: platform and whether it covers the screen', async () => {
-  assert.deepEqual((await scan('/cookies')).components['cookie-banner'], { count: 1, platform: 'onetrust', covers: true });
-  assert.deepEqual((await scan('/cookies-small')).components['cookie-banner'], { count: 1, platform: 'cookiebot', covers: false });
+const banner = async (path) => (await scan(path)).components['cookie-banner'];
+
+test('cookie banner of a known platform: which one and whether it covers the screen', async () => {
+  const full = await banner('/cookies');
+  assert.deepEqual([full.platform, full.covers, full.coverage], ['onetrust', true, 1]);
+  const small = await banner('/cookies-small');
+  assert.deepEqual([small.platform, small.covers], ['cookiebot', false]);
+});
+
+test('own cookie banner found by its signals, in Spanish, Catalan and Italian, and not a fixed header with a privacy link', async () => {
+  for (const path of ['/cookies-es', '/cookies-ca', '/cookies-it', '/cookies-divs', '/cookies-stuck']) {
+    assert.equal((await banner(path))?.platform, 'generic', path);
+  }
+  assert.equal((await banner('/cookies-late'))?.platform, 'generic', 'a banner that appears a moment after loading is found too');
+  assert.equal(await banner('/privacy-header'), undefined, 'a fixed bar with a privacy link and no accept or reject buttons is not a banner');
+  assert.equal(await banner('/plain'), undefined);
+});
+
+test('cookie banner with the keyboard: order of tabbing and closing', async () => {
+  const es = await banner('/cookies-es');
+  assert.deepEqual([es.reachableWithKeyboard, es.firstInTabOrder, es.closableWithKeyboard], [true, false, true], 'after a link; Aceptar removes it');
+  assert.equal(es.tabsToReach, 2);
+  const ca = await banner('/cookies-ca');
+  assert.deepEqual([ca.firstInTabOrder, ca.closableWithKeyboard], [true, true], 'first thing to tab to');
+  const it = await banner('/cookies-it');
+  assert.equal(it.closableWithKeyboard, true);
+  const divs = await banner('/cookies-divs');
+  assert.deepEqual([divs.reachableWithKeyboard, divs.closableWithKeyboard], [false, false], 'a div with role button cannot be reached');
+  const stuck = await banner('/cookies-stuck');
+  assert.deepEqual([stuck.reachableWithKeyboard, stuck.firstInTabOrder, stuck.closableWithKeyboard], [true, true, false], 'Enter does nothing: it cannot be closed');
 });
 
 test('login with captcha, time limit and language selector', async () => {

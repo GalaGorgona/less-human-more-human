@@ -156,6 +156,15 @@ export function manualLines(analysis, t) {
     lines.push('', t('cli.components_header'));
     for (const id of ids) lines.push('  ' + t('cli.components_line', { name: t(`component.${id}`), pages: components.pagesPer[id] }));
   }
+  const cb = analysis.cookieBanner;
+  if (cb) {
+    lines.push('');
+    if (!cb.found) lines.push(t('cli.cookie_none'));
+    else {
+      lines.push(t('cli.cookie_found', { pages: cb.pages, total: cb.of, platform: cb.platforms.map((p) => (p === 'generic' ? t('cli.cookie_generic') : p)).join(', ') }));
+      lines.push('  ' + t('cli.cookie_details', { covers: cb.covers, first: cb.firstInTabOrder, closable: cb.closableWithKeyboard, pages: cb.pages }));
+    }
+  }
   const foreignSheets = Object.values(components.byPage).some((p) => p.animations?.unreadableSheets > 0);
   if (foreignSheets) lines.push('', t('cli.animations_foreign'));
   lines.push(t('cli.manual_saved'));

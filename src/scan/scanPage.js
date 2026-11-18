@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { createRequire } from 'node:module';
 import { AXE_TAGS } from './axeConfig.js';
 import { VIEWPORTS, mobileUserAgent } from './viewports.js';
-import { probeComponents } from './components.js';
+import { probeComponents, COOKIE_PATTERNS } from './components.js';
 
 const require = createRequire(import.meta.url);
 export const AXE_VERSION = require('axe-core/package.json').version;
@@ -38,6 +38,50 @@ async function addDomFlags(page, violations) {
     }
   }), jobs.map((j) => j.selector));
   jobs.forEach((j, i) => { if (flags[i]) j.node.lhmh = flags[i]; });
+}
+
+const MAX_TABS = 60;
+const BANNER_WAIT_MS = 2000;
+
+// Tests the cookie banner (marked by the probe) with the keyboard: is it reachable, is it the first thing in the tab order,
+// and can it be closed by accepting or rejecting with Enter. closableWithKeyboard is null when the page changed while testing.
+export async function checkBannerKeyboard(page) {
+  const out = { reachableWithKeyboard: false, firstInTabOrder: false, closableWithKeyboard: false };
+  try {
+    await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
+    const inside = () => page.evaluate(() => !!document.activeElement?.closest('[data-lhmh-cookie]'));
+    for (let i = 1; i <= MAX_TABS && !out.reachableWithKeyboard; i++) {
+      await page.keyboard.press('Tab');
+      if (await inside()) Object.assign(out, { reachableWithKeyboard: true, firstInTabOrder: i === 1, tabsToReach: i });
+    }
+    if (!out.reachableWithKeyboard) return out;
+    const kindOfFocused = () => page.evaluate((p) => {
+      const el = document.activeElement;
+      if (!el?.closest('[data-lhmh-cookie]')) return 'out';
+      const label = ((el.tagName === 'INPUT' && el.value) || el.getAttribute('aria-label') || el.textContent || '').trim();
+      return new RegExp(p.accept, 'i').test(label) || new RegExp(p.reject, 'i').test(label) ? 'close' : 'other';
+    }, COOKIE_PATTERNS);
+    for (let j = 0; j < 12; j++) {
+      const kind = await kindOfFocused();
+      if (kind === 'out') break;
+      if (kind === 'close') {
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(700);
+        const closed = await page.evaluate(() => {
+          const b = document.querySelector('[data-lhmh-cookie]');
+          if (!b || !b.isConnected) return true;
+          const r = b.getBoundingClientRect();
+          const s = getComputedStyle(b);
+          return s.display === 'none' || s.visibility === 'hidden' || (r.width === 0 && r.height === 0) || parseFloat(s.opacity) === 0;
+        });
+        if (closed) { out.closableWithKeyboard = true; break; }
+      }
+      await page.keyboard.press('Tab');
+    }
+  } catch {
+    out.closableWithKeyboard = null; // the page changed while testing: unknown
+  }
+  return out;
 }
 
 // Own finding (not from axe): a group of links that works as a menu but is not in a nav landmark (CLAUDE.md, 6.6).
@@ -78,7 +122,12 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
       if (!/html/.test(type)) { result.skipped = { code: 'not-html' }; return; }
       const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
       await addDomFlags(page, axe.violations).catch(() => {});
-      const probe = await page.evaluate(probeComponents).catch(() => ({}));
+      let probe = await page.evaluate(probeComponents, COOKIE_PATTERNS).catch(() => ({}));
+      if (!probe['cookie-banner']) {
+        // Many banners appear a moment after the page loads: look once more before saying there is none.
+        await page.waitForTimeout(BANNER_WAIT_MS);
+        probe = await page.evaluate(probeComponents, COOKIE_PATTERNS).catch(() => probe);
+      }
       const { menuOutsideNav, ...components } = probe;
       result.components = components;
       if (menuOutsideNav) axe.violations.push(menuOutsideNavViolation(menuOutsideNav));
@@ -88,6 +137,8 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
       result.passes = axe.passes;
       result.inapplicable = axe.inapplicable;
       result.axeVersion = axe.testEngine?.version ?? null;
+      // Last, because pressing keys on the banner can change the page.
+      if (components['cookie-banner']) Object.assign(components['cookie-banner'], await checkBannerKeyboard(page));
     })(), PAGE_TIMEOUT_MS);
   } catch (err) {
     result.error = { code: 'failed', detail: err.message.split('\n')[0] };

@@ -53,7 +53,7 @@ export const CHECKS = [
   c('audio-autoplay', 'component', 'autoplay-media', ['1.4.2'], 'detected'),
   c('date-range', 'component', 'date-range', ['2.1.1', '2.5.7'], 'detected'),
   c('embed-focus', 'component', 'embed', ['2.1.2', '4.1.2', '1.1.1'], 'detected'),
-  c('cookie-banner', 'component', 'cookie-banner', ['2.1.1', '2.4.11', '4.1.2'], 'detected'),
+  c('cookie-banner', 'component', 'cookie-banner', ['2.1.1', '2.4.11', '4.1.2'], 'detected', { fallback: 'exists' }),
   c('third-party-keyboard', 'component', 'third-party', ['2.1.1', '2.1.2'], 'detected'),
   c('language-parts', 'component', 'multilingual', ['3.1.2'], 'sample'),
   c('login-captcha', 'component', 'login-captcha', ['3.3.8'], 'detected'),
