@@ -75,6 +75,20 @@ test('--critical keeps the pages in order as a process, and missing mandatory pa
   assert.match(r.stdout, /No accessibility statement page was found/);
 });
 
+test('warns about mandatory pages that did not fit in --max-pages', async () => {
+  const routes = {};
+  const s = await open(routes);
+  const b = s.base;
+  for (const p of ['/', '/blog/a', '/rooms/x', '/contacto', '/cookies']) routes[p] = page('P' + p);
+  routes['/sitemap.xml'] = urlset([`${b}/`, `${b}/blog/a`, `${b}/rooms/x`, `${b}/contacto`, `${b}/cookies`]);
+  const r = await run(b, ['--max-pages', '3']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /mandatory pages did not fit in the --max-pages limit and will not be analysed: .*404 page/);
+  const w = r.raw.sample.warnings.find((x) => x.code === 'mandatory-limit');
+  assert.ok(w.detail.includes('legal') && w.detail.includes('not-found'));
+  assert.ok(!r.raw.sample.warnings.some((x) => x.code === 'mandatory-missing' && x.detail === 'legal'));
+});
+
 test('sitemap index (with a sitemap in robots.txt) and --max-pages', async () => {
   const routes = {};
   const s = await open(routes);

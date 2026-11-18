@@ -120,5 +120,7 @@
   "warn.mandatory-missing.contact": "No se ha encontrado una página de contacto entre las URLs de la web.",
   "warn.mandatory-missing.legal": "No se ha encontrado una página de aviso legal, privacidad o cookies entre las URLs de la web.",
   "warn.mandatory-missing.accessibility": "No se ha encontrado una página de declaración de accesibilidad entre las URLs de la web. El informe lo recogerá en \"Lo que no se ha auditado\" (apartado 7.10 de CLAUDE.md).",
-  "warn.mandatory-missing.search": "No se ha encontrado una página de búsqueda entre las URLs de la web."
+  "warn.mandatory-missing.search": "No se ha encontrado una página de búsqueda entre las URLs de la web.",
+  "warn.mandatory-limit_one": "1 página obligatoria no cabe en el límite de --max-pages y no se analizará: {pages}.",
+  "warn.mandatory-limit_other": "{count} páginas obligatorias no caben en el límite de --max-pages y no se analizarán: {pages}."
 }

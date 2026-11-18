@@ -65,6 +65,11 @@ export function formatPlan(sample, viewports, t) {
   }
   for (const w of sample.warnings) {
     if (w.code === 'no-sitemap') continue;
+    if (w.code === 'mandatory-limit') {
+      const names = w.detail.map((k) => (k === 'not-found' ? t('reason.not-found') : t(`reason.mandatory.${k}`))).join(', ');
+      lines.push(t.plural('warn.mandatory-limit', w.detail.length, { pages: names }));
+      continue;
+    }
     lines.push(w.code === 'mandatory-missing' ? t(`warn.mandatory-missing.${w.detail}`) : t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
   }
   const labels = viewports.map((v) => viewportLabel(v, t)).join(t('cli.viewports_sep'));

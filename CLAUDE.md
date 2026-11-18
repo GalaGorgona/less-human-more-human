@@ -127,7 +127,7 @@ Basada en la metodología WCAG-EM del W3C. Analizar las 20 primeras URLs del sit
 La URL introducida y las del camino crítico entran siempre, aunque superen `--max-pages`.
 
 Reglas de la muestra:
-- **Páginas obligatorias que faltan:** si no se encuentra una (contacto, legal con avisos de cookies o privacidad, accesibilidad, búsqueda), el terminal y el informe lo avisan siempre. La falta de una página de declaración de accesibilidad se conecta con el apartado 7.10 ("Lo que no se ha auditado").
+- **Páginas obligatorias que faltan:** si no se encuentra una (contacto, legal con avisos de cookies o privacidad, accesibilidad, búsqueda), el terminal y el informe lo avisan siempre. La falta de una página de declaración de accesibilidad se conecta con el apartado 7.10 ("Lo que no se ha auditado"). Las páginas obligatorias que existen pero no caben por `--max-pages` también se avisan y se listan (no se confunden con las que faltan).
 - **Camino crítico:** las páginas de `--critical` se guardan en el JSON en el orden dado (`sample.process`, y `processStep` en cada página) para presentarlas como un proceso (apartado 5.2).
 - **Normalización:** antes de elegir, las URLs se normalizan (barra final, http y https, `www.`, parámetros de seguimiento como `utm_*` o `fbclid`, anclas). Si una URL redirige a otra que ya está en la muestra, no cuenta dos veces.
 - **Filtro:** solo páginas HTML del mismo dominio. Los PDF y otros documentos no se analizan; se guardan en una lista aparte (apartado 7.10).

@@ -183,3 +183,9 @@ test('the flat-site warning fires when single-level pages are the biggest group'
   assert.equal(isFlatSite(mixed), false);
   assert.equal(isFlatSite(describePages(urls(['/a', '/b'])).pages), false, 'too few pages to tell');
 });
+
+test('mandatory pages left out by --max-pages are marked, not treated as missing', () => {
+  const s = selectSample({ entered: B + '/', home: B + '/', candidates: urls(['/blog/a', '/habitaciones/x', '/contacto', '/cookies']), notFound: B + '/no-existe', maxPages: 3 });
+  assert.deepEqual(s.skipped.filter((x) => x.mandatory).map((x) => x.mandatory).sort(), ['contact', 'legal', 'not-found']);
+  assert.ok(!s.missing.includes('contact') && !s.missing.includes('legal'));
+});

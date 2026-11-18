@@ -61,12 +61,12 @@ export function selectSample({ entered, home, critical = [], candidates = [], no
     if (!matches.length) { missing.push(kind); continue; }
     const present = [...sample.values()].find((s) => matches.some((m) => urlKey(m.url) === urlKey(s.url)));
     if (present) { add(present.url, 'mandatory', kind); continue; }
-    if (!room()) { skipped.push({ url: matches[0].url, code: 'max-pages' }); continue; }
+    if (!room()) { skipped.push({ url: matches[0].url, code: 'max-pages', mandatory: kind }); continue; }
     add(matches[0].url, 'mandatory', kind);
   }
   if (notFound) {
     if (room() || has(notFound)) add(notFound, 'not-found');
-    else skipped.push({ url: notFound, code: 'max-pages' });
+    else skipped.push({ url: notFound, code: 'max-pages', mandatory: 'not-found' });
   }
 
   // 6. The rest at random, with a fixed seed.

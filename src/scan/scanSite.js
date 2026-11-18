@@ -119,6 +119,9 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
   sample.skipped.push(...chosen.skipped);
   sample.languages = chosen.languages;
 
+  // Mandatory pages that exist but did not fit in --max-pages: say so, they are not "missing".
+  const leftOut = chosen.skipped.filter((x) => x.mandatory).map((x) => x.mandatory);
+  if (leftOut.length) warnings.push({ code: 'mandatory-limit', detail: leftOut });
   for (const kind of chosen.missing) warnings.push({ code: 'mandatory-missing', detail: kind });
   if (isFlatSite(chosen.candidates)) warnings.push({ code: 'flat-urls' });
   if (chosen.languages.length && !candidates.some((c) => c.alternates.length)) {

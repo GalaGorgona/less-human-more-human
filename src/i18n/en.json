@@ -120,5 +120,7 @@
   "warn.mandatory-missing.contact": "No contact page was found among the URLs of the site.",
   "warn.mandatory-missing.legal": "No legal notice, privacy or cookies page was found among the URLs of the site.",
   "warn.mandatory-missing.accessibility": "No accessibility statement page was found among the URLs of the site. The report will list it under \"What has not been audited\" (CLAUDE.md, section 7.10).",
-  "warn.mandatory-missing.search": "No search page was found among the URLs of the site."
+  "warn.mandatory-missing.search": "No search page was found among the URLs of the site.",
+  "warn.mandatory-limit_one": "1 mandatory page did not fit in the --max-pages limit and will not be analysed: {pages}.",
+  "warn.mandatory-limit_other": "{count} mandatory pages did not fit in the --max-pages limit and will not be analysed: {pages}."
 }
