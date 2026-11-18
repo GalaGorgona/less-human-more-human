@@ -29,6 +29,7 @@ Una herramienta de línea de comandos que audita la accesibilidad de una web y g
 - **Sin servicios externos.** Todo se ejecuta en local. No se envía ningún dato a ningún servidor ni a ninguna IA.
 - **El informe es accesible.** El HTML que generamos cumple WCAG 2.2 AA. Es lo mínimo para una herramienta de accesibilidad.
 - **Lenguaje claro.** Sin jerga innecesaria. Cada término técnico que aparezca se explica la primera vez.
+- **Bilingüe desde la v0.1.** Todo el texto que ve la persona usuaria (informe, explicaciones de cada hallazgo, comprobaciones manuales, mensajes del terminal) existe en inglés y en español. Ningún texto va escrito directamente en el código: se guarda en archivos de idioma (`src/i18n/en.json` y `src/i18n/es.json`) con las mismas claves. Los criterios WCAG usan la traducción oficial al español cuando existe. Una prueba comprueba que los dos archivos tienen exactamente las mismas claves.
 - **Pequeña y fiable antes que grande y frágil.** Cada función que entra tiene que funcionar siempre.
 
 ---
@@ -85,7 +86,7 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
 | `--max-pages <n>` | Límite de páginas a analizar | 20 |
 | `--critical <urls>` | Marca páginas del camino crítico (reserva, compra, contacto) | Ninguna |
 | `--out <carpeta>` | Dónde guardar el informe | `./lhmh-report` |
-| `--lang <es\|en>` | Idioma del informe | Pendiente de decidir |
+| `--lang <es\|en>` | Idioma del informe y de los mensajes del terminal | El idioma del sistema si es español; si no, inglés |
 | `--viewport <mobile\|desktop\|both>` | Tamaño de pantalla del análisis | `both` |
 
 
@@ -165,9 +166,17 @@ Se parte del impacto que asigna axe-core (critical, serious, moderate, minor) y 
 
 ### 6.3 Alcance
 
-- **Plantilla:** el mismo fallo, en el mismo componente, aparece en el 80% o más de las páginas analizadas. Se presenta como "arreglarlo una vez corrige N páginas".
-- **Repetido:** aparece en varias páginas pero no en todas.
+Sirve para detectar los fallos que vienen de un elemento compartido (cabecera, menú, pie, plantilla de ficha o de artículo): se corrigen una vez y quedan corregidos en todas las páginas que lo usan.
+
+- **Plantilla global:** el mismo fallo, en el mismo componente, aparece en el 80% o más de todas las páginas analizadas. Suele estar en la cabecera, el menú o el pie.
+- **Plantilla de un tipo de página:** aparece en el 80% o más de las páginas de un mismo tipo (los tipos se deducen al elegir la muestra, apartado 5.1). Por ejemplo, en todas las fichas de habitación, aunque no salga en la home.
+- **Repetido:** aparece en varias páginas sin llegar a ninguno de los dos umbrales.
 - **Puntual:** solo en una página.
+
+Reglas:
+- Hacen falta al menos 3 páginas (del total o del tipo) para hablar de plantilla. Con menos, se considera "repetido".
+- El umbral es del 80% y no del 100% porque algunas páginas pueden usar una variante del componente o no haber cargado bien.
+- En el informe se presenta como "arreglarlo una vez corrige N páginas" e indica qué tipo de página o componente es.
 
 Para detectar el mismo componente se compara la regla de axe y un selector normalizado (sin índices ni IDs generados).
 
@@ -481,9 +490,9 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 
 ---
 
-## 14. Decisiones pendientes
+## 14. Decisiones tomadas
 
-- Idioma del informe en la v0.1: inglés, español o los dos.
-- ~~Nombre del paquete en npm~~ Resuelto: `less-human-more-human` está libre (16 de noviembre de 2026). Publicarlo pronto, aunque sea con una v0.0.1 mínima, para reservarlo.
-- Licencia: MIT (propuesta).
-- Umbral para considerar un fallo de plantilla (propuesta: 80% de las páginas).
+- **Nombre del paquete en npm:** `less-human-more-human` (libre a 16 de noviembre de 2026).
+- **Licencia:** MIT. Copyright de Gala Hidalgo (Gorgona Studio).
+- **Idioma:** inglés y español desde la v0.1, a elegir con `--lang`. Por defecto, el idioma del sistema si es español; si no, inglés.
+- **Umbral de plantilla:** 80% de las páginas, global o por tipo de página, con un mínimo de 3 páginas (apartado 6.3).
