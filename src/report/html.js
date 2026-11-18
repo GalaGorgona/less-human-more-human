@@ -51,7 +51,11 @@ const link = (url, text = url) => `<a class="url" href="${esc(url)}">${esc(text)
 const code = (s) => `<code>${esc(s)}</code>`;
 // Visible text of an element sometimes comes twice in a row (icon label plus its tooltip): show it once.
 const once = (text) => { const h = text.length / 2; return Number.isInteger(h) && h > 0 && text.slice(0, h) === text.slice(h) ? text.slice(0, h) : text; };
-const chip = (verdict, label, symbol = SYMBOLS[verdict]) => `<span class="v v-${verdict}"><b aria-hidden="true">${symbol}</b> ${esc(label)}</span>`;
+// A label such as "Not applicable (to be confirmed)" goes on two lines: the main words, then the note smaller and in italics.
+const chipLabel = (label) => { const m = /^(.+?)\s+(\(.+\))$/.exec(label); return m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(label); };
+const chip = (verdict, label, symbol = SYMBOLS[verdict]) => `<span class="v v-${verdict}"><b aria-hidden="true">${symbol}</b> <span class="v-t">${chipLabel(label)}</span></span>`;
+// Bold for the key data of a plain sentence: numbers and the names of the files and standards it talks about.
+const boldKey = (text) => esc(text).replace(/(\d[\d.,]*|sitemap|robots\.txt|hreflang|--[a-z-]+)/gi, '<strong>$1</strong>');
 
 // The relative image paths the report refers to (screenshots and thumbnails), found anywhere in the manual checks.
 export function collectImagePaths(analysis) {
@@ -159,7 +163,13 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
     const own = analysis.pageFindings.filter((f) => f.page === page.url).length;
     return own ? t.plural('cli.page_findings', own, { total: own }) : t('cli.page_no_findings');
   };
-  const pageList = `<ol class="lista-simple">${data.pages.map((p) => `<li>${link(p.url)}<br><span class="meta">${esc(p.reasons.map((r) => reasonText(r, t)).join('; '))}</span><br><span class="meta">${esc(pageOutcome(p))}</span></li>`).join('')}</ol>`;
+  const pageList = `<ol class="lista-paginas">${data.pages.map((p) => {
+    const own = analysis.pageFindings.filter((f) => f.page === p.url).length;
+    const failed = p.skipped || p.results.every((r) => r.error);
+    const reasonTags = p.reasons.map((r) => `<li class="etiqueta">${esc(reasonText(r, t))}</li>`).join('');
+    const outcomeTag = failed ? '' : own ? `<li class="etiqueta hallazgos">${esc(t.plural('cli.page_findings', own, { total: own }))}</li>` : `<li class="etiqueta">${esc(t('cli.page_no_findings'))}</li>`;
+    return `<li>${link(p.url)}<ul class="etiquetas" aria-label="${esc(t('report.page_tags'))}">${reasonTags}${outcomeTag}</ul>${failed ? `<p class="meta">${esc(pageOutcome(p))}</p>` : ''}</li>`;
+  }).join('')}</ol>`;
   const byLevel = analysis.summary.byLevel;
   const templates = (analysis.summary.byScope.global ?? 0) + (analysis.summary.byScope.type ?? 0);
   const counts = matrix.counts;
@@ -178,8 +188,8 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
         <p class="aviso suave" role="note" data-complete${matrix.incomplete ? ' hidden' : ''}>${alertIcon}<span>${x('report.complete_check')}</span></p>
       </div>
       <details>
-        <summary>${esc(t('report.sample_summary', { count: data.pages.length }))}</summary>
-        ${warnLines.length ? `<ul class="lista-simple">${warnLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+        <summary class="cabecera-seccion">${esc(t('report.sample_summary', { count: data.pages.length }))}</summary>
+        ${warnLines.length ? `<ul class="lista-simple">${warnLines.map((l) => `<li>${boldKey(l)}</li>`).join('')}</ul>` : ''}
         ${pageList}
       </details>`);
 
@@ -444,7 +454,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
 
   const clientData = {
     url: data.url, scannedAt: data.scannedAt,
-    verdicts: Object.fromEntries(VERDICTS.map((v) => [v, { symbol: SYMBOLS[v], label: t(`matrix.verdict.${v}`) }])),
+    verdicts: Object.fromEntries(VERDICTS.map((v) => [v, { symbol: SYMBOLS[v], label: t(`matrix.verdict.${v}`), html: chipLabel(t(`matrix.verdict.${v}`)) }])),
     text: { showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
   };
   const json = JSON.stringify(clientData).replace(/</g, '\\u003c');

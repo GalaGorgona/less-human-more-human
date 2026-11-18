@@ -201,3 +201,21 @@ th.num { text-align: right; }
 [hidden] { display: none !important; }
 
 table td:nth-child(2) { min-width: 13rem; } td select { max-width: 100%; }
+
+/* Chips on two lines; the note in smaller italics. "Not applicable" gets a border like the rest. */
+.v { align-items: center; text-align: left; white-space: normal; }
+.v .v-t { display: flex; flex-direction: column; line-height: 1.25; }
+.v small { font-style: italic; font-weight: 400; font-size: .85em; }
+.v-na { border: 1px dotted var(--linea-fuerte); text-decoration: none; }
+.dato .v { white-space: normal; }
+td .v { min-width: 8rem; }
+
+/* Sample list */
+summary.cabecera-seccion { font-size: var(--txt-lg); letter-spacing: var(--track-titular); line-height: 1.1; padding: var(--e-6) 0; }
+.lista-paginas { list-style: none; padding: 0; margin: var(--e-4) 0 0; }
+.lista-paginas > li { padding: var(--e-4) 0; border-top: 1px solid var(--linea); }
+.lista-paginas > li:last-child { border-bottom: 1px solid var(--linea); }
+.lista-paginas .etiquetas { margin: var(--e-2) 0 0; }
+.etiqueta.hallazgos { background: var(--acento); color: var(--negro); border-color: var(--acento); }
+a.url { font-weight: 500; }
+details .lista-simple { margin-top: var(--e-4); }

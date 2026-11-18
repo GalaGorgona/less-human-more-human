@@ -12,7 +12,7 @@
   } catch { /* no storage: the report still works */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } };
 
-  const chip = (v) => `<span class="v v-${v}"><b aria-hidden="true">${data.verdicts[v].symbol}</b> ${data.verdicts[v].label}</span>`;
+  const chip = (v) => `<span class="v v-${v}"><b aria-hidden="true">${data.verdicts[v].symbol}</b> <span class="v-t">${data.verdicts[v].html}</span></span>`;
   const say = (msg) => { const el = $('#io-status'); if (el) el.textContent = msg; };
 
   function updateCounts() {

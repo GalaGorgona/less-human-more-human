@@ -668,5 +668,6 @@
   "report.not_covered_6": "**Esto no es una declaración de conformidad**: no afirma cumplir WCAG, EN 301 549 ni la EAA.",
   "report.repository": "Repositorio",
   "cli.html_saved": "Informe guardado en {file}",
-  "cli.html_images_folder": "Las capturas pesan demasiado para ir dentro del informe ({size}), así que report.html usa las carpetas screenshots e images: mantenlas junto a él si lo mueves o lo envías."
+  "cli.html_images_folder": "Las capturas pesan demasiado para ir dentro del informe ({size}), así que report.html usa las carpetas screenshots e images: mantenlas junto a él si lo mueves o lo envías.",
+  "report.page_tags": "Etiquetas de la página"
 }

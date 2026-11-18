@@ -668,5 +668,6 @@
   "report.not_covered_6": "**This is not a conformance claim**: it is not a statement of WCAG, EN 301 549 or EAA conformance.",
   "report.repository": "Repository",
   "cli.html_saved": "Report saved in {file}",
-  "cli.html_images_folder": "The screenshots are too big to go inside the report ({size}), so report.html uses the screenshots and images folders: keep them next to it when you move or send it."
+  "cli.html_images_folder": "The screenshots are too big to go inside the report ({size}), so report.html uses the screenshots and images folders: keep them next to it when you move or send it.",
+  "report.page_tags": "Page tags"
 }
