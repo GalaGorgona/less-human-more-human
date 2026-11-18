@@ -140,5 +140,7 @@
   "cli.templates_one": "1 viene de una plantilla compartida: arreglarlo una vez corrige varias páginas.",
   "cli.templates_other": "{count} vienen de plantillas compartidas: arreglarlos una vez corrige varias páginas.",
   "cli.start_header": "Por dónde empezar (mejor impacto con menos esfuerzo):",
-  "reason.template-extra": "otra página del tipo {type} (para detectar plantillas compartidas)"
+  "reason.template-extra": "otra página del tipo {type} (para detectar plantillas compartidas)",
+  "context.nav": "Solo los elementos de la navegación principal.",
+  "context.form": "Solo los elementos de formularios."
 }

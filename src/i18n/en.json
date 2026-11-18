@@ -140,5 +140,7 @@
   "cli.templates_one": "1 of them comes from a shared template: fixing it once corrects several pages.",
   "cli.templates_other": "{count} of them come from shared templates: fixing them once corrects several pages.",
   "cli.start_header": "Where to start (best impact for the least effort):",
-  "reason.template-extra": "another page of type {type} (to spot shared templates)"
+  "reason.template-extra": "another page of type {type} (to spot shared templates)",
+  "context.nav": "Only the elements in the main navigation.",
+  "context.form": "Only the elements in forms."
 }

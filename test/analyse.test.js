@@ -181,3 +181,20 @@ test('"where to start": five findings with the best score; a cheap site-wide tem
   assert.equal(a.summary.findings, a.findings.length);
   assert.equal(a.summary.byLevel.blocker + a.summary.byLevel.serious + a.summary.byLevel.moderate + a.summary.byLevel.minor, a.findings.length);
 });
+
+test('elements in the main navigation or in a form are a finding of their own', () => {
+  const nav = { inForm: false, inNav: true };
+  const form = { inForm: true, inNav: false };
+  const pages = [
+    pageOf('/a', 'single', [v('color-contrast', 'serious', ['main p.a', 'main p.b'], { tags: ['wcag2aa', 'wcag143'] }), v('color-contrast', 'serious', ['header a.menu'], { flags: nav, tags: ['wcag2aa', 'wcag143'] })]),
+    pageOf('/b', 'single', [v('color-contrast', 'serious', ['main p.c'], { tags: ['wcag2aa', 'wcag143'] }), v('color-contrast', 'serious', ['form label.x'], { flags: form, tags: ['wcag2aa', 'wcag143'] })]),
+    pageOf('/c', 'single'), pageOf('/d', 'single'), pageOf('/e', 'single'),
+  ];
+  const f = analyse(site(pages)).findings.filter((x) => x.rule === 'color-contrast');
+  const by = Object.fromEntries(f.map((x) => [x.context ?? 'content', x]));
+  assert.deepEqual(Object.keys(by).sort(), ['content', 'form', 'nav']);
+  assert.deepEqual([by.content.impact, by.content.occurrences, by.content.pageCount, by.content.impactReasons], ['serious', 3, 2, []], 'content keeps Serious');
+  assert.deepEqual([by.nav.impact, by.nav.impactReasons, by.nav.occurrences], ['blocker', ['main-nav'], 1]);
+  assert.deepEqual([by.form.impact, by.form.impactReasons], ['blocker', ['form']]);
+  assert.ok(by.nav.id.endsWith(':rest:nav') && by.form.id.endsWith(':rest:form'));
+});

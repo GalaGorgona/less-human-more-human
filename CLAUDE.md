@@ -204,7 +204,7 @@ Reglas:
 
 Para detectar el mismo componente se compara la regla de axe y un selector normalizado (sin posiciones `:nth-child`, IDs generados ni clases con hash).
 
-**Qué es un hallazgo agrupado:** cada componente que es plantilla (global o de un tipo) es un hallazgo propio, porque se arregla en un solo sitio. Todo lo demás de una misma regla (repetido y puntual) se junta en un único hallazgo por regla: 29 imágenes de contenido sin alt son un hallazgo, y el logo de la cabecera sin alt es otro, que corrige todas las páginas a la vez.
+**Qué es un hallazgo agrupado:** cada componente que es plantilla (global o de un tipo) es un hallazgo propio, porque se arregla en un solo sitio. Todo lo demás de una misma regla (repetido y puntual) se junta en un único hallazgo por regla: 29 imágenes de contenido sin alt son un hallazgo, y el logo de la cabecera sin alt es otro, que corrige todas las páginas a la vez. Los elementos que están en un formulario o en la navegación principal también son un hallazgo propio dentro de su regla, para que la subida de nivel (apartado 6.1) afecte solo a ellos y no a los elementos de contenido de la misma regla.
 
 Con `--page` no hay detección de plantilla y el alcance no se calcula.
 

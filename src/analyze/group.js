@@ -9,7 +9,7 @@ import { TEMPLATE_THRESHOLD, TEMPLATE_MIN_PAGES } from './weights.js';
 const MAX_EXAMPLES = 5;
 const IMPACT_RANK = { minor: 1, moderate: 2, serious: 3, critical: 4 };
 
-function build({ rule, scope, type, component, kind, byPage, meta, total, criticalUrls }) {
+function build({ rule, scope, type, component, kind, context, byPage, meta, total, criticalUrls }) {
   const pages = [...byPage.keys()].sort();
   const elements = pages.flatMap((page) => byPage.get(page).map((e) => ({ ...e, page })));
   const axeImpact = pages.map((p) => meta.pageImpact.get(`${rule}\0${p}`)).reduce((a, b) => ((IMPACT_RANK[b] ?? 0) > (IMPACT_RANK[a] ?? 0) ? b : a), 'minor');
@@ -22,12 +22,13 @@ function build({ rule, scope, type, component, kind, byPage, meta, total, critic
   const effort = effortOf(rule);
   const first = meta.ruleInfo.get(rule);
   return {
-    id: kind === 'rule' ? `${rule}:rest` : `${rule}:${scope}:${type ? type + ':' : ''}${component}`,
+    id: kind === 'rule' ? `${rule}:rest${context ? ':' + context : ''}` : `${rule}:${scope}:${type ? type + ':' : ''}${component}`,
     rule,
     kind, // 'template' (one shared component) or 'rule' (everything else of the rule)
     scope, // 'global' | 'type' | 'repeated' | 'single' | null (--page: no template detection)
     ...(type && { type }),
     ...(component && { component }),
+    ...(context && { context }), // 'form' or 'nav': elements in a form or in the main navigation are their own finding
     wcag: first.wcag,
     relatedWcag: first.relatedWcag,
     level: first.level,
@@ -102,9 +103,18 @@ export function groupFindings(data, { criticalUrls = new Set() } = {}) {
         rest.get(page).push(...elements);
       }
     }
-    if (rest.size) {
-      const scope = !detectTemplates ? null : rest.size >= 2 ? 'repeated' : 'single';
-      findings.push(build({ rule, scope, kind: 'rule', byPage: rest, meta, total, criticalUrls }));
+    // Elements in a form or in the main navigation are a finding of their own, so the one-level raise
+    // only affects them and not the content elements of the same rule.
+    const contextOf = (e) => (e.inForm ? 'form' : e.inNav ? 'nav' : null);
+    for (const context of [null, 'nav', 'form']) {
+      const part = new Map();
+      for (const [page, elements] of rest) {
+        const chosen = elements.filter((e) => contextOf(e) === context);
+        if (chosen.length) part.set(page, chosen);
+      }
+      if (!part.size) continue;
+      const scope = !detectTemplates ? null : part.size >= 2 ? 'repeated' : 'single';
+      findings.push(build({ rule, scope, kind: 'rule', context, byPage: part, meta, total, criticalUrls }));
     }
   }
   return { pageFindings, findings };

@@ -118,6 +118,7 @@ function findingLines(index, f, t) {
   if (f.impactRaised) {
     lines.push(`     ${t('cli.raised', { from: t(`level.${f.baseImpact}`), reasons: f.impactReasons.map((r) => t(`raise.${r}`)).join(', ') })}`);
   }
+  if (f.context) lines.push(`     ${t(`context.${f.context}`)}`);
   if (f.component) lines.push(`     ${t('cli.component', { selector: f.component })}`);
   lines.push(`     ${t.plural('cli.occurrences', f.occurrences, {})}${f.wcag.length ? ` · WCAG ${f.wcag.join(', ')} (${f.level})` : ''}`);
   return lines;
