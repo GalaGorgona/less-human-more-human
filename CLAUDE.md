@@ -274,6 +274,7 @@ No son incumplimientos normativos y el informe los presenta como recomendaciones
 - **Banner de cookies:** si bloquea el contenido, si atrapa el foco o si se puede cerrar con teclado.
 - **Movimiento:** si la web respeta `prefers-reduced-motion`.
 - **Modo de alto contraste:** si la web sigue siendo usable con los colores forzados del sistema (modo de contraste de Windows); que no desaparezcan iconos, bordes de campos ni el foco.
+- **Meta viewport ausente (idea para después de la v0.1):** si una página no tiene `<meta name="viewport">`, el móvil la muestra como un escritorio reducido (ancho de layout de 980 px), lo que afecta al reflujo y al zoom en móvil. La herramienta debería detectarlo y señalarlo como recomendación. Comprobado en la fase 1: sin ese meta, una página con `@media (max-width:600px)` no aplica sus reglas móviles en el viewport móvil.
 
 ### 7.9 Resto de criterios A y AA
 

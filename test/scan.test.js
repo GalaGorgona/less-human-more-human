@@ -8,6 +8,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
+// Shows a different block per viewport: the image only on desktop, the button only on mobile.
+const RESPONSIVE_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><title>R</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>.m{display:none}@media (max-width:600px){.d{display:none}.m{display:block}}</style>
+<div class="d"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div>
+<div class="m"><button></button></div>`;
 const BAD_HTML = `<!doctype html><title>Test</title>
 <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
 <input type="text"><button></button>
@@ -16,6 +22,7 @@ const BAD_HTML = `<!doctype html><title>Test</title>
 let server, base;
 before(async () => {
   server = http.createServer((req, res) => {
+    if (req.url === '/responsive') { res.setHeader('content-type', 'text/html'); return res.end(RESPONSIVE_HTML); }
     if (req.url === '/bad') { res.setHeader('content-type', 'text/html'); return res.end(BAD_HTML); }
     res.statusCode = 404; res.end('nope');
   });
@@ -61,4 +68,14 @@ test('without --page it explains and exits with an error', async () => {
 test('invalid URL and invalid viewport are rejected', async () => {
   assert.equal((await cli('not a url', '--page')).status, 2);
   assert.equal((await cli(`${base}/bad`, '--page', '--viewport', 'tablet')).status, 2);
+});
+
+test('mobile and desktop analyse different versions of a responsive page', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'lhmh-'));
+  const r = await cli(`${base}/responsive`, '--page', '--out', out);
+  assert.equal(r.status, 0, r.stderr);
+  const data = JSON.parse(await readFile(path.join(out, 'raw-results.json'), 'utf8'));
+  const ids = (name) => data.results.find((x) => x.viewport === name).violations.map((v) => v.id);
+  assert.deepEqual(ids('mobile'), ['button-name']);
+  assert.deepEqual(ids('desktop'), ['image-alt']);
 });
