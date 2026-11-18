@@ -74,7 +74,7 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
 
 **Solo esa página, con `--page`.** Analiza únicamente la URL introducida, sin buscar el sitemap. Sirve para revisar una página concreta o para comprobar una corrección. En este modo el informe no muestra la detección de plantilla.
 
-**Si no hay sitemap.** Analiza la URL introducida y las páginas enlazadas desde el menú principal y el pie de página de esa misma URL (sin seguir rastreando más allá), hasta `--max-pages`. El informe avisa de que no encontró sitemap y de cómo se eligieron las páginas. Si en el menú y el pie no hay enlaces utilizables (por ejemplo, porque la web no tiene un elemento `nav`), usa los enlaces del mismo dominio de toda la página de inicio, con el mismo límite, y lo avisa. **La falta de un elemento `nav` (o de enlaces de navegación en un landmark) debe salir como hallazgo en el informe** (se implementa en la fase de hallazgos propios o en la del informe).
+**Si no hay sitemap.** Analiza la URL introducida y las páginas enlazadas desde el menú principal y el pie de página de esa misma URL (sin seguir rastreando más allá), hasta `--max-pages`. El informe avisa de que no encontró sitemap y de cómo se eligieron las páginas. Si en el menú y el pie no hay enlaces utilizables (por ejemplo, porque la web no tiene un elemento `nav`), usa los enlaces del mismo dominio de toda la página de inicio, con el mismo límite, y lo avisa. **Un menú fuera de un landmark de navegación sale como hallazgo propio** (apartado 6.6).
 
 **Antes de empezar,** la herramienta muestra en el terminal cuántas páginas va a analizar y el tiempo aproximado, y lo recalcula con lo que tardan las primeras páginas de verdad. Al terminar lista las páginas con el motivo de cada una, y el tiempo real frente al estimado.
 
@@ -209,6 +209,14 @@ Para detectar el mismo componente se compara la regla de axe y un selector norma
 Con `--page` no hay detección de plantilla y el alcance no se calcula.
 
 La tabla de esfuerzo por regla está en `src/analyze/effort.js` (las 70 reglas de axe con nuestras etiquetas; una prueba comprueba que ninguna queda sin clasificar). Por ejemplo, `p-as-heading` es Contenido, `color-contrast` es Estilo, `label` es Estructura y `nested-interactive` es Interacción.
+
+### 6.6 Hallazgos propios
+
+Además de las reglas de axe, la herramienta tiene comprobaciones propias que entran en el mismo flujo (agrupación, alcance, impacto, esfuerzo, prioridad). Se identifican con el prefijo `lhmh-` y llevan `own: true`. La v0.1 tiene una:
+
+- **`lhmh-menu-outside-nav`: menú fuera de un landmark de navegación.** Se detecta un grupo de enlaces con aspecto de menú (al menos 3 elementos que son casi todo enlaces, en una lista o un contenedor) que no está dentro de `nav` ni de `[role=navigation]`, y que está en la cabecera o tiene un nombre de clase o id de menú o navegación. No cuenta como menú una lista de paginación, de migas de pan, de redes sociales, de pestañas ni de artículos relacionados. Solo salta cuando hay un grupo así: que una web no tenga ningún `nav` no basta.
+  - **Criterio:** propio. No confirma ningún criterio WCAG. Se asocia como **Posible fallo** a 1.3.1 y, solo si además la página no tiene enlace de salto ni landmarks (`main`, `nav`), también a 2.4.1.
+  - **Impacto:** Moderado. **Esfuerzo:** Estructura. Se agrupa y se prioriza como cualquier otro hallazgo.
 
 ### 6.4 Orden en el informe
 
@@ -428,7 +436,24 @@ La herramienta genera una lista con casillas. Unas se incluyen siempre y otras s
 | Inicio de sesión o captcha | Hay una alternativa al captcha visual y se puede pegar la contraseña. |
 | Animaciones | Se reducen con `prefers-reduced-motion`. |
 
-Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-modal]`, `video`, `audio`, `iframe`, `input[type=date]`, `[role=slider]`) y por patrones frecuentes (clases de carrusel conocidas, banners de las plataformas de cookies más comunes).
+Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-modal]`, `video`, `audio`, `iframe`, `input[type=date]`, `[role=slider]`) y por patrones frecuentes (clases de carrusel conocidas, banners de las plataformas de cookies más comunes). Detalles (`src/scan/components.js`):
+- **Formularios:** también grupos de campos con botón de enviar sin elemento `form`. Un buscador solo no cuenta.
+- **Modales:** también los botones que los abren (`aria-haspopup="dialog"`, `data-toggle="modal"`, `data-bs-toggle="modal"` y similares).
+- **Vídeo:** el vídeo de fondo (autoplay, en bucle o sin sonido, sin controles) se detecta aparte, para la comprobación de pausar (2.2.2). El audio o vídeo que se inicia solo con sonido también.
+- **Pago:** iframes y scripts de Stripe, PayPal, Redsys y similares, y campos `autocomplete="cc-*"`.
+- **Animaciones:** se buscan `@keyframes`, animaciones en marcha y reglas `prefers-reduced-motion`. Las hojas de estilo de otros dominios no se pueden leer, y el informe avisa de que esa comprobación puede estar incompleta.
+- **Otro idioma:** la comprobación sale siempre en webs multilingües o con selector de idioma, no por la presencia de atributos `lang`.
+- **Atajos de una tecla:** no se detectan (`accesskey` no es lo que pide el criterio 2.1.4). Van siempre a "Comprueba si existe".
+- **Tiempo límite y proceso de reserva, compra o pago:** se detectan por señales poco fiables (texto de sesión que caduca, `meta refresh`, páginas de `--critical`, pagos). Con señal, la comprobación entra completa; sin señal, va a "Comprueba si existe".
+
+### 8.3 Cómo se arma la lista
+
+- **Grupos:** teclado, zoom y reflujo, contenido, lector de pantalla, móvil, pantalla y movimiento, coherencia, más comprobaciones (criterios que no cubre ninguna otra, como 1.3.3, 1.4.5, 2.3.1, 2.4.5, 2.5.2 y el contraste no textual), "por lo que se ha detectado", "Comprueba si existe" y "Axe no pudo decidir".
+- **Comprueba si existe:** comprobaciones de 1 o 2 minutos cada una, para lo que no se puede detectar con fiabilidad (atajos de una tecla, subtítulos en directo, activación por movimiento, y tiempo límite y proceso de pago cuando no hay señal).
+- **Resultados `incomplete` de axe:** cada regla en la que axe no pudo decidir se convierte en una comprobación manual con los elementos concretos que hay que revisar (hasta cinco ejemplos, con su selector y su HTML).
+- **Páginas:** las comprobaciones de teclado se hacen en la página de inicio, en las del camino crítico y en una página por cada tipo de plantilla. Las de lector de pantalla y móvil, en el camino crítico (o en la página de inicio si no hay). Las de un componente, en las páginas donde se detectó.
+- **Tiempos:** los estima la herramienta y viven en un único archivo editable, `src/manual/minutes.js`. Algunas comprobaciones multiplican por el número de páginas.
+- **Datos:** `findings.json` guarda `components` (por página) y `manual` (lista, páginas, motivo y minutos de cada una).
 
 ---
 
@@ -509,6 +534,7 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 - **El propio informe:** se audita con la herramienta.
 - **Casos límite:** web sin sitemap, sitemap con más páginas que `--max-pages`, página que da error 404 o tarda demasiado (se registra y se continúa), página con banner de cookies que tapa todo.
 - Pruebas unitarias para la agrupación, la detección de plantilla y la priorización, con resultados de axe guardados como datos de prueba.
+- **Prueba de cobertura:** cada uno de los 55 criterios A y AA de WCAG 2.2 lo cubre una regla de axe o al menos una comprobación manual. Si alguno queda sin cubrir, la prueba falla.
 
 ---
 

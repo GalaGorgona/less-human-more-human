@@ -124,6 +124,44 @@ function findingLines(index, f, t) {
   return lines;
 }
 
+function minutesText(total, t) {
+  const h = Math.floor(total / 60);
+  const m = Math.round(total % 60);
+  return h ? t('cli.manual_time_h', { h, m }) : t('cli.manual_time_min', { m });
+}
+
+// The manual checks and the components found, short: the full list is in findings.json.
+export function manualLines(analysis, t) {
+  const { manual, components } = analysis;
+  const lines = ['', t('cli.manual_header', { count: manual.checks.length, time: minutesText(manual.totalMinutes, t) })];
+  const fixed = ['keyboard', 'zoom', 'content', 'screenreader', 'mobile', 'display', 'consistency', 'more'].filter((g) => manual.byGroup[g]);
+  lines.push('  ' + t('cli.manual_groups', { groups: fixed.map((g) => `${t(`manual.group.${g}`)} ${manual.byGroup[g]}`).join(' · ') }));
+  const detected = manual.checks.filter((c) => c.group === 'component');
+  if (detected.length) {
+    lines.push('  ' + t('cli.manual_detected_header'));
+    for (const c of detected) {
+      const reason = c.reason.code === 'detected' ? t.plural('manual.reason.detected', c.reason.count) : t(`manual.reason.${c.reason.code}`);
+      lines.push(`    - ${t('cli.manual_detected_line', { name: t(`manual.${c.id}.name`), reason })}`);
+    }
+  }
+  if (manual.byGroup.exists) lines.push('  ' + t('cli.manual_exists', { count: manual.byGroup.exists }));
+  const review = manual.checks.filter((c) => c.group === 'review');
+  if (review.length) {
+    lines.push('  ' + t('cli.manual_review_header'));
+    for (const c of review.slice(0, 5)) lines.push(`    - ${t('cli.manual_review_line', { rule: c.rule, count: c.occurrences })}`);
+    if (review.length > 5) lines.push(`    - … (${review.length - 5})`);
+  }
+  const ids = Object.keys(components.pagesPer);
+  if (ids.length) {
+    lines.push('', t('cli.components_header'));
+    for (const id of ids) lines.push('  ' + t('cli.components_line', { name: t(`component.${id}`), pages: components.pagesPer[id] }));
+  }
+  const foreignSheets = Object.values(components.byPage).some((p) => p.animations?.unreadableSheets > 0);
+  if (foreignSheets) lines.push('', t('cli.animations_foreign'));
+  lines.push(t('cli.manual_saved'));
+  return lines;
+}
+
 export function formatSummary(data, analysis, t) {
   const { pageFindings, findings, startHere, summary } = analysis;
   const lines = [];
@@ -152,6 +190,7 @@ export function formatSummary(data, analysis, t) {
     lines.push('', t('cli.start_header'));
     startHere.forEach((f, i) => lines.push(...findingLines(i + 1, f, t)));
   }
+  if (analysis.manual) lines.push(...manualLines(analysis, t));
   if (data.timing) {
     lines.push('', t('cli.time_summary', { actual: durationText(data.timing.actualSeconds, t), estimated: durationText(data.timing.estimatedSeconds, t) }));
   }

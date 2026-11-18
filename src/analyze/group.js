@@ -32,10 +32,11 @@ function build({ rule, scope, type, component, kind, context, byPage, meta, tota
     ...(component && { component }),
     ...(context && { context }), // 'form' or 'nav': elements in a form or in the main navigation are their own finding
     wcag: first.wcag,
-    relatedWcag: first.relatedWcag,
+    relatedWcag: meta.related.get(rule) ?? first.relatedWcag,
+    ...(first.own && { own: true }), // our own check, not an axe rule
     level: first.level,
     help: first.help,
-    helpUrl: first.helpUrl,
+    helpUrl: first.helpUrl ?? null,
     axeImpact,
     impact: impact.level,
     baseImpact: impact.baseLevel,
@@ -65,12 +66,13 @@ export function groupFindings(data, { criticalUrls = new Set() } = {}) {
   const typeCounts = new Map();
   for (const p of analysed) if (p.type && p.type !== 'not-found') typeCounts.set(p.type, (typeCounts.get(p.type) ?? 0) + 1);
 
-  const meta = { pageImpact: new Map(), ruleInfo: new Map() };
+  const meta = { pageImpact: new Map(), ruleInfo: new Map(), related: new Map() };
   // rule -> component -> page -> elements
   const rules = new Map();
   for (const f of pageFindings) {
     meta.pageImpact.set(`${f.rule}\0${f.page}`, f.axeImpact);
     if (!meta.ruleInfo.has(f.rule)) meta.ruleInfo.set(f.rule, f);
+    meta.related.set(f.rule, [...new Set([...(meta.related.get(f.rule) ?? []), ...f.relatedWcag])].sort());
     if (!rules.has(f.rule)) rules.set(f.rule, new Map());
     const comps = rules.get(f.rule);
     for (const e of f.elements) {

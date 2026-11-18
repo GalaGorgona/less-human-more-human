@@ -2,6 +2,7 @@
 import { groupFindings } from './group.js';
 import { compareForReport, startHere } from './priority.js';
 import { LEVELS } from './impact.js';
+import { buildManual, componentsSummary } from '../manual/generate.js';
 
 export function analyse(data) {
   const criticalUrls = new Set((data.sample?.process ?? []).map((p) => p.url));
@@ -15,6 +16,8 @@ export function analyse(data) {
     pageFindings,
     findings,
     startHere: top,
+    components: componentsSummary(data),
+    manual: buildManual(data),
     summary: { pagesAnalysed: data.pages.filter((p) => !p.skipped && p.results.some((r) => !r.error)).length, findings: findings.length, byLevel, byScope },
   };
 }

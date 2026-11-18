@@ -7,6 +7,7 @@ export const EXPLAINED_RULES = {
   'html-has-lang': { draft: false },
   'link-name': { draft: false },
   'target-size': { draft: false },
+  'lhmh-menu-outside-nav': { draft: false },
 };
 
 // Extra criteria a rule relates to, besides the ones axe tags. In the coverage matrix they

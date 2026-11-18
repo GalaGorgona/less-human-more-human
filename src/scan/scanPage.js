@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { createRequire } from 'node:module';
 import { AXE_TAGS } from './axeConfig.js';
 import { VIEWPORTS, mobileUserAgent } from './viewports.js';
+import { probeComponents } from './components.js';
 
 const require = createRequire(import.meta.url);
 export const AXE_VERSION = require('axe-core/package.json').version;
@@ -39,6 +40,18 @@ async function addDomFlags(page, violations) {
   jobs.forEach((j, i) => { if (flags[i]) j.node.lhmh = flags[i]; });
 }
 
+// Own finding (not from axe): a group of links that works as a menu but is not in a nav landmark (CLAUDE.md, 6.6).
+// WCAG 1.3.1 is only "possible failure" here, and 2.4.1 too if there is no skip link and no landmark either.
+export const MENU_OUTSIDE_NAV = 'lhmh-menu-outside-nav';
+function menuOutsideNavViolation({ nodes, hasSkipLink, hasLandmarks }) {
+  return {
+    id: MENU_OUTSIDE_NAV, impact: 'moderate', tags: [], own: true, help: 'Menu links outside a navigation landmark', helpUrl: null,
+    description: 'A group of links that works as a menu is not inside a nav element.',
+    relatedWcag: ['1.3.1', ...(!hasSkipLink && !hasLandmarks ? ['2.4.1'] : [])],
+    nodes: nodes.map((n) => ({ html: n.html, target: [n.target], impact: 'moderate' })),
+  };
+}
+
 // Scans one URL in one viewport. Never throws: failures are recorded in `error`.
 // allowErrorStatus: analyse the page even if it answers 404 (the made-up URL used to test the 404 page).
 // shouldAnalyse(finalUrl): false when the page redirected to one that is already in the sample.
@@ -65,6 +78,10 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
       if (!/html/.test(type)) { result.skipped = { code: 'not-html' }; return; }
       const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
       await addDomFlags(page, axe.violations).catch(() => {});
+      const probe = await page.evaluate(probeComponents).catch(() => ({}));
+      const { menuOutsideNav, ...components } = probe;
+      result.components = components;
+      if (menuOutsideNav) axe.violations.push(menuOutsideNavViolation(menuOutsideNav));
       result.title = await page.title();
       result.violations = axe.violations;
       result.incomplete = axe.incomplete;

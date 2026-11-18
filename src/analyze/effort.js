@@ -20,6 +20,8 @@ const TYPES = {
 };
 
 export const EFFORT_BY_RULE = Object.fromEntries(Object.entries(TYPES).flatMap(([type, rules]) => rules.map((r) => [r, type])));
+// Our own checks, which are not axe rules.
+export const OWN_EFFORT = { 'lhmh-menu-outside-nav': 'structure' };
 
 // A rule that is not in the table (a newer axe-core) counts as Structure; a test keeps the table complete.
-export const effortOf = (rule) => EFFORT_BY_RULE[rule] ?? 'structure';
+export const effortOf = (rule) => EFFORT_BY_RULE[rule] ?? OWN_EFFORT[rule] ?? 'structure';

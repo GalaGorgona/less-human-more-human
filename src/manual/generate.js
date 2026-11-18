@@ -1,0 +1,150 @@
+// Builds the list of manual checks for a website from what was found (CLAUDE.md, section 8).
+import { CHECKS, GROUPS } from './checks.js';
+import { MINUTES, MINUTES_IF_PRESENT, DEFAULT_MINUTES } from './minutes.js';
+import { wcagFromTags } from '../analyze/normalize.js';
+
+const MAX_EXAMPLES = 5;
+
+// Joins the details of one component found in several viewports or pages: lists are joined, flags are OR-ed, numbers keep the largest.
+function mergeDetail(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [key, value] of Object.entries(b)) {
+    if (Array.isArray(value)) out[key] = [...new Set([...(out[key] ?? []), ...value])];
+    else if (typeof value === 'boolean') out[key] = (out[key] ?? false) || value;
+    else if (typeof value === 'number') out[key] = Math.max(out[key] ?? 0, value);
+    else out[key] ??= value;
+  }
+  return out;
+}
+
+// The components found on one page, with its viewports merged: { id: detail }.
+export function pageComponents(page) {
+  const found = {};
+  for (const r of page.results ?? []) {
+    if (r.error || !r.components) continue;
+    for (const [id, detail] of Object.entries(r.components)) found[id] = mergeDetail(found[id], detail);
+  }
+  return found;
+}
+
+const analysedPages = (data) => data.pages.filter((p) => !p.skipped && p.results.some((r) => !r.error));
+
+// Pages for each kind of check: main (home, entered URL, critical path), keyboard (those plus one page per page type) and process.
+export function pageSets(data) {
+  const pages = analysedPages(data);
+  const has = (p, code) => p.reasons?.some((r) => r.code === code);
+  const unique = (list) => [...new Set(list.filter(Boolean))];
+  const process = (data.sample?.process ?? []).map((p) => p.url).filter((u) => pages.some((p) => p.url === u));
+  let main = unique([pages.find((p) => has(p, 'home'))?.url, pages.find((p) => has(p, 'entered'))?.url, ...process]);
+  if (!main.length && pages.length) main = [pages[0].url];
+  const keyboard = [...main];
+  const covered = new Set(main.map((u) => pages.find((p) => p.url === u)?.type));
+  for (const p of pages) {
+    if (!p.type || p.type === 'not-found' || covered.has(p.type)) continue;
+    covered.add(p.type);
+    keyboard.push(p.url);
+  }
+  return { main, keyboard, process: process.length ? process : main };
+}
+
+// Axe results that it could not decide, one entry per rule, with the elements to review.
+export function reviewChecks(data) {
+  const rules = new Map();
+  for (const page of analysedPages(data)) {
+    for (const r of page.results) {
+      if (r.error) continue;
+      for (const item of r.incomplete ?? []) {
+        if (!item.nodes?.length) continue;
+        let rule = rules.get(item.id);
+        if (!rule) rules.set(item.id, (rule = { id: item.id, help: item.help, wcag: wcagFromTags(item.tags ?? []), pages: new Set(), seen: new Set(), examples: [], count: 0 }));
+        for (const node of item.nodes) {
+          const selector = node.target.map((p) => (Array.isArray(p) ? p.join(' ') : p)).join(' >>> ');
+          const key = `${page.url}\0${selector}`;
+          if (rule.seen.has(key)) continue;
+          rule.seen.add(key);
+          rule.pages.add(page.url);
+          rule.count++;
+          if (rule.examples.length < MAX_EXAMPLES) rule.examples.push({ selector, html: node.html, page: page.url });
+        }
+      }
+    }
+  }
+  return [...rules.values()]
+    .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id))
+    .map((r) => ({
+      id: `review:${r.id}`, group: 'review', rule: r.id, help: r.help, wcag: r.wcag, pages: [...r.pages].sort(), occurrences: r.count,
+      examples: r.examples, reason: { code: 'review' }, minutes: MINUTES.review.minutes,
+    }));
+}
+
+// Returns { checks, totalMinutes, byGroup }. The checks are ordered by group; the catalogue order is kept inside each group.
+export function buildManual(data) {
+  const pages = analysedPages(data);
+  const comps = new Map(pages.map((p) => [p.url, pageComponents(p)]));
+  const where = (id) => pages.filter((p) => comps.get(p.url)[id]).map((p) => p.url);
+  const detail = (id) => pages.reduce((acc, p) => (comps.get(p.url)[id] ? mergeDetail(acc, comps.get(p.url)[id]) : acc), {});
+  const sets = pageSets(data);
+
+  const multilingual = (data.sample?.languages?.length ?? 0) > 0 || where('language-switcher').length > 0;
+  const hasProcess = (data.sample?.process?.length ?? 0) > 0 || where('payment').length > 0;
+  const signalOf = (when) => {
+    if (when === 'multilingual') return { present: multilingual, pages: [] };
+    if (when === 'process') return { present: hasProcess, pages: sets.process };
+    const list = where(when);
+    return { present: list.length > 0, pages: list };
+  };
+
+  const checks = [];
+  for (const check of CHECKS) {
+    let reason = { code: 'always' };
+    let group = check.group;
+    let present = true;
+    let urls;
+    if (check.when === 'always') {
+      urls = { keyboard: sets.keyboard, main: sets.main, process: sets.process, sample: [] }[check.pages];
+    } else if (check.when === 'exists') {
+      reason = { code: 'exists' };
+      urls = [];
+    } else {
+      const signal = signalOf(check.when);
+      if (signal.present) {
+        present = true;
+        urls = check.when === 'multilingual' ? [] : signal.pages;
+        reason = check.when === 'multilingual' ? { code: 'multilingual' } : check.when === 'process' ? { code: 'process' } : { code: 'detected', count: signal.pages.length };
+      } else if (check.fallback === 'exists') {
+        present = false;
+        group = 'exists';
+        reason = { code: 'exists' };
+        urls = [];
+      } else continue;
+    }
+    const full = present && reason.code !== 'exists';
+    const base = (full && MINUTES_IF_PRESENT[check.id]) || MINUTES[check.id] || DEFAULT_MINUTES;
+    const minutes = base.minutes * (base.perPage ? Math.max(1, urls.length) : 1);
+    const entry = { id: check.id, group, wcag: check.wcag, pages: urls, reason, minutes };
+    if (check.when !== 'always' && check.when !== 'exists' && check.when !== 'multilingual' && check.when !== 'process' && present) {
+      const d = detail(check.when);
+      delete d.count;
+      if (Object.keys(d).length) entry.detail = d;
+    }
+    checks.push(entry);
+  }
+  checks.push(...reviewChecks(data));
+  checks.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+
+  const byGroup = Object.fromEntries(GROUPS.map((g) => [g, checks.filter((c) => c.group === g).length]));
+  return { checks, totalMinutes: checks.reduce((n, c) => n + c.minutes, 0), byGroup };
+}
+
+// The components found, for findings.json: { url: { id: detail } } and a count of pages per component.
+export function componentsSummary(data) {
+  const byPage = {};
+  const pagesPer = {};
+  for (const p of analysedPages(data)) {
+    const found = pageComponents(p);
+    if (!Object.keys(found).length) continue;
+    byPage[p.url] = found;
+    for (const id of Object.keys(found)) pagesPer[id] = (pagesPer[id] ?? 0) + 1;
+  }
+  return { byPage, pagesPer };
+}

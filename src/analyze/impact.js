@@ -12,6 +12,7 @@ export const RULE_IMPACT = {
   'image-alt': 'serious', // informative images: hard, rarely blocking; image links and buttons are covered by link-name and button-name
   'meta-viewport': 'serious', // blocking zoom makes reading very hard for low vision
   'target-size': 'moderate', // 2.5.8 has many exceptions and axe only detects it in part
+  'lhmh-menu-outside-nav': 'moderate', // our own check (CLAUDE.md, 6.6): the menu works, it is just not announced as navigation
 };
 
 export function baseLevel(rule, axeImpact) {

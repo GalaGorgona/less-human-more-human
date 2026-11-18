@@ -48,7 +48,7 @@ test('impact: axe mapping, the approved exceptions and only real rules in the ta
   assert.equal(baseLevel('meta-viewport', 'moderate'), 'serious');
   assert.equal(baseLevel('target-size', 'serious'), 'moderate');
   const ids = axe.getRules(AXE_TAGS).map((r) => r.ruleId);
-  assert.deepEqual(Object.keys(RULE_IMPACT).filter((r) => !ids.includes(r)), []);
+  assert.deepEqual(Object.keys(RULE_IMPACT).filter((r) => !ids.includes(r) && !r.startsWith('lhmh-')), [], 'only our own checks are not axe rules');
 });
 
 test('impact goes up one level at most, with the reasons, and stops at Serious', () => {

@@ -47,7 +47,8 @@ function normalizePage(page) {
           help: violation.help,
           helpUrl: violation.helpUrl,
           wcag: wcagFromTags(violation.tags),
-          relatedWcag: RELATED_WCAG[violation.id] ?? [],
+          relatedWcag: [...(violation.relatedWcag ?? RELATED_WCAG[violation.id] ?? [])],
+          ...(violation.own && { own: true }),
           level: levelFromTags(violation.tags),
           axeImpact: violation.impact,
           viewports: [],
@@ -56,6 +57,7 @@ function normalizePage(page) {
         };
         byRule.set(violation.id, finding);
       }
+      for (const w of violation.relatedWcag ?? []) if (!finding.relatedWcag.includes(w)) finding.relatedWcag.push(w);
       if ((IMPACT_RANK[violation.impact] ?? 0) > (IMPACT_RANK[finding.axeImpact] ?? 0)) {
         finding.axeImpact = violation.impact;
       }

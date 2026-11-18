@@ -16,7 +16,7 @@ Automated tools only catch part of the accessibility problems on a website. The 
 
 Everything runs locally. No data is sent to any server or AI service.
 
-## Current usage (phase 3)
+## Current usage (phase 5)
 
 ```
 npm install
@@ -38,7 +38,7 @@ By default it analyses a representative sample of the website (up to 20 pages): 
 | `--viewport mobile\|desktop\|both` | Screen size (default both: 390×844 touch and 1366×768) |
 | `--lang es\|en` | Language of the messages (default: Spanish if your system is in Spanish, English otherwise) |
 
-It runs axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) in Chromium, at most two pages at a time. It prints the pages analysed and why each one entered the sample, and saves `raw-results.json` (everything, including the sample and the linked documents it found) and `findings.json` (one finding per rule and page). The summary is not a compliance result: automatic analysis only detects part of the problems. Tests: `npm test`.
+It detects components (forms, modals, video, cookie banners...) and prints the manual checks that apply, with an estimate of the time they take. It runs axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) in Chromium, at most two pages at a time. It prints the pages analysed and why each one entered the sample, and saves `raw-results.json` (everything, including the sample and the linked documents it found) and `findings.json` (grouped findings, where to start, components found and the manual checks). The summary is not a compliance result: automatic analysis only detects part of the problems. Tests: `npm test`.
 
 **Use this tool only on websites you have permission to audit.** By default it does not apply the `Disallow` rules of `robots.txt` (it only reads it to find the sitemap); use `--respect-robots` to honour them.
 
