@@ -164,9 +164,9 @@ Esta es la parte que convierte el escáner en criterio. Cada hallazgo tiene tres
 | **Menor** | Mejora recomendable | Landmarks duplicados sin nombre |
 
 Se parte del impacto que asigna axe-core (critical → Bloqueante, serious → Grave, moderate → Moderado, minor → Menor) y se ajusta con estas reglas:
-- Si el hallazgo está en una página del camino crítico (`--critical`) o en un formulario, sube un nivel (sin pasar de Bloqueante).
-- Si afecta a la navegación principal o a un elemento de plantilla, sube un nivel.
-- **Como máximo un nivel**, aunque se cumplan varias condiciones. El informe anota cuáles se cumplieron.
+- Si el hallazgo está en una página del camino crítico (`--critical`), en un formulario o en la navegación principal, sube un nivel.
+- **Ser plantilla no sube el nivel.** El alcance ya cuenta en la puntuación (apartado 6.5, factor ×3 o ×2); subir también el nivel lo contaría dos veces.
+- **Como máximo un nivel, y las subidas llegan como mucho a Grave.** Solo es Bloqueante lo que lo es por su regla (base de axe o tabla de excepciones). Una subida que no cambia el nivel no se anota; si cambia, el informe anota cuáles se cumplieron.
 - "Formulario": el elemento está dentro de un `form` o es un control de formulario. "Navegación principal": está dentro de `nav`, `[role=navigation]` o `header`, y no dentro de `footer`. Se marcan al escanear.
 
 **Excepciones por regla** (cuando el impacto de axe no refleja el efecto real; criterio de la auditora, en `src/analyze/impact.js`). La excepción sustituye al impacto de axe y después se aplican las subidas:
@@ -204,7 +204,7 @@ Reglas:
 
 Para detectar el mismo componente se compara la regla de axe y un selector normalizado (sin posiciones `:nth-child`, IDs generados ni clases con hash).
 
-**Qué es un hallazgo agrupado:** cada componente que es plantilla (global o de un tipo) es un hallazgo propio, porque se arregla en un solo sitio. Todo lo demás de una misma regla (repetido y puntual) se junta en un único hallazgo por regla: 29 imágenes de contenido sin alt son un hallazgo, y el logo de la cabecera sin alt es otro, que corrige todas las páginas a la vez. Los elementos que están en un formulario o en la navegación principal también son un hallazgo propio dentro de su regla, para que la subida de nivel (apartado 6.1) afecte solo a ellos y no a los elementos de contenido de la misma regla.
+**Qué es un hallazgo agrupado:** cada componente que es plantilla (global o de un tipo) es un hallazgo propio, porque se arregla en un solo sitio. Todo lo demás de una misma regla (repetido y puntual) se junta en un único hallazgo por regla: 29 imágenes de contenido sin alt son un hallazgo, y el logo de la cabecera sin alt es otro, que corrige todas las páginas a la vez. Los elementos que están en un formulario o en la navegación principal también son un hallazgo propio dentro de su regla, para que la subida de nivel (apartado 6.1) afecte solo a ellos y no a los elementos de contenido de la misma regla. Si el hallazgo de una regla de Contenido es de plantilla (global o de un tipo), su esfuerzo pasa a Estructura, porque se arregla tocando la plantilla y no editando contenido.
 
 Con `--page` no hay detección de plantilla y el alcance no se calcula.
 
@@ -218,7 +218,7 @@ La tabla de esfuerzo por regla está en `src/analyze/effort.js` (las 70 reglas d
 
 A igualdad, gana el que afecta a más páginas.
 
-El informe abre con una sección de **"Por dónde empezar"**: los cinco hallazgos con mejor relación entre impacto y esfuerzo. Es la respuesta para un equipo con poco presupuesto.
+El informe abre con una sección de **"Por dónde empezar"**: las cinco entradas con mejor relación entre impacto y esfuerzo. Es la respuesta para un equipo con poco presupuesto. Los hallazgos de plantilla de la misma regla y la misma plantilla (mismo alcance y mismo tipo de página, como `a[rel=prev]` y `a[rel=next]` en las fichas de un portfolio) forman una sola entrada, porque se arreglan a la vez; la entrada toma la mayor puntuación de sus hallazgos y suma sus páginas y elementos. En el listado completo siguen separados.
 
 ### 6.5 Puntuación de "Por dónde empezar"
 

@@ -131,7 +131,6 @@
   "raise.critical-page": "está en una página del camino crítico",
   "raise.form": "está en un formulario",
   "raise.main-nav": "está en la navegación principal",
-  "raise.template": "viene de una plantilla compartida",
   "cli.raised": "Sube de {from} porque {reasons}.",
   "cli.component": "Componente: {selector}",
   "cli.occurrences_one": "1 elemento",

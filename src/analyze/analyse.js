@@ -14,7 +14,7 @@ export function analyse(data) {
   return {
     pageFindings,
     findings,
-    startHere: top.map((f) => f.id),
+    startHere: top,
     summary: { pagesAnalysed: data.pages.filter((p) => !p.skipped && p.results.some((r) => !r.error)).length, findings: findings.length, byLevel, byScope },
   };
 }

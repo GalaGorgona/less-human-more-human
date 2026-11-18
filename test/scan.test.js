@@ -81,7 +81,7 @@ test('saves findings.json with the findings of both viewports merged', async () 
   assert.equal(byRule['button-name'].impact, 'blocker');
   assert.equal(byRule['image-alt'].impact, 'serious', 'image-alt is Serious in the impact table');
   assert.deepEqual(summary.byLevel, { blocker: 1, serious: 1, moderate: 0, minor: 0 });
-  assert.deepEqual([...startHere].sort(), findings.map((f) => f.id).sort());
+  assert.deepEqual(startHere.flatMap((e) => e.ids).sort(), findings.map((f) => f.id).sort());
 });
 
 test('invalid URL and invalid viewport are rejected', async () => {

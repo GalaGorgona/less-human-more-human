@@ -18,17 +18,19 @@ export function baseLevel(rule, axeImpact) {
   return RULE_IMPACT[rule] ?? FROM_AXE[axeImpact] ?? 'minor';
 }
 
-const raise = (level) => LEVELS[Math.max(0, LEVELS.indexOf(level) - 1)];
+// Raises go up one level and stop at Serious: only the rule itself makes something a Blocker.
+const raise = (level) => (LEVELS.indexOf(level) <= LEVELS.indexOf('serious') ? level : LEVELS[LEVELS.indexOf(level) - 1]);
 
 // Starts from the base level and goes up one level at most, whatever number of reasons apply.
-// facts: { scope, onCriticalPage, inForm, inNav }
+// The scope is not a reason: it already counts in the score (CLAUDE.md, 6.5).
+// facts: { onCriticalPage, inForm, inNav }
 export function computeImpact(rule, axeImpact, facts) {
   const base = baseLevel(rule, axeImpact);
   const reasons = [];
   if (facts.onCriticalPage) reasons.push('critical-page');
   if (facts.inForm) reasons.push('form');
   if (facts.inNav) reasons.push('main-nav');
-  if (facts.scope === 'global' || facts.scope === 'type') reasons.push('template');
   const level = reasons.length ? raise(base) : base;
-  return { level, baseLevel: base, raised: level !== base, reasons };
+  const raised = level !== base;
+  return { level, baseLevel: base, raised, reasons: raised ? reasons : [] }; // reasons only when they changed something
 }

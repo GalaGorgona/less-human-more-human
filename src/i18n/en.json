@@ -131,7 +131,6 @@
   "raise.critical-page": "it is on a critical path page",
   "raise.form": "it is in a form",
   "raise.main-nav": "it is in the main navigation",
-  "raise.template": "it comes from a shared template",
   "cli.raised": "Raised from {from} because {reasons}.",
   "cli.component": "Component: {selector}",
   "cli.occurrences_one": "1 element",

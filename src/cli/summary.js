@@ -119,7 +119,7 @@ function findingLines(index, f, t) {
     lines.push(`     ${t('cli.raised', { from: t(`level.${f.baseImpact}`), reasons: f.impactReasons.map((r) => t(`raise.${r}`)).join(', ') })}`);
   }
   if (f.context) lines.push(`     ${t(`context.${f.context}`)}`);
-  if (f.component) lines.push(`     ${t('cli.component', { selector: f.component })}`);
+  for (const selector of f.components ?? (f.component ? [f.component] : [])) lines.push(`     ${t('cli.component', { selector })}`);
   lines.push(`     ${t.plural('cli.occurrences', f.occurrences, {})}${f.wcag.length ? ` · WCAG ${f.wcag.join(', ')} (${f.level})` : ''}`);
   return lines;
 }
@@ -150,7 +150,7 @@ export function formatSummary(data, analysis, t) {
     const templates = (summary.byScope.global ?? 0) + (summary.byScope.type ?? 0);
     if (templates) lines.push(t.plural('cli.templates', templates, {}));
     lines.push('', t('cli.start_header'));
-    startHere.forEach((id, i) => lines.push(...findingLines(i + 1, findings.find((f) => f.id === id), t)));
+    startHere.forEach((f, i) => lines.push(...findingLines(i + 1, f, t)));
   }
   if (data.timing) {
     lines.push('', t('cli.time_summary', { actual: durationText(data.timing.actualSeconds, t), estimated: durationText(data.timing.estimatedSeconds, t) }));

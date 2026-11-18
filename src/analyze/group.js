@@ -14,12 +14,14 @@ function build({ rule, scope, type, component, kind, context, byPage, meta, tota
   const elements = pages.flatMap((page) => byPage.get(page).map((e) => ({ ...e, page })));
   const axeImpact = pages.map((p) => meta.pageImpact.get(`${rule}\0${p}`)).reduce((a, b) => ((IMPACT_RANK[b] ?? 0) > (IMPACT_RANK[a] ?? 0) ? b : a), 'minor');
   const impact = computeImpact(rule, axeImpact, {
-    scope,
     onCriticalPage: pages.some((p) => criticalUrls.has(p)),
     inForm: elements.some((e) => e.inForm),
     inNav: elements.some((e) => e.inNav),
   });
-  const effort = effortOf(rule);
+  // A template fix is made in the template, so a Content rule becomes Structure there.
+  const baseEffort = effortOf(rule);
+  const effortFromTemplate = kind === 'template' && baseEffort === 'content';
+  const effort = effortFromTemplate ? 'structure' : baseEffort;
   const first = meta.ruleInfo.get(rule);
   return {
     id: kind === 'rule' ? `${rule}:rest${context ? ':' + context : ''}` : `${rule}:${scope}:${type ? type + ':' : ''}${component}`,
@@ -40,6 +42,7 @@ function build({ rule, scope, type, component, kind, context, byPage, meta, tota
     impactRaised: impact.raised,
     impactReasons: impact.reasons,
     effort,
+    ...(effortFromTemplate && { effortFromTemplate }),
     pages,
     pageCount: pages.length,
     totalPages: total,

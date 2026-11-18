@@ -28,6 +28,24 @@ export function compareByScore(a, b) {
   return b.score - a.score || LEVELS.indexOf(a.impact) - LEVELS.indexOf(b.impact) || b.pageCount - a.pageCount || a.id.localeCompare(b.id);
 }
 
+// "Where to start": findings of the same rule and the same template (same scope and page type) are
+// one entry, because they are fixed together. The full list keeps them apart. Entry score: the best of its findings.
 export function startHere(findings, count = START_HERE_COUNT) {
-  return [...findings].sort(compareByScore).slice(0, count);
+  const entries = new Map();
+  for (const f of [...findings].sort(compareByScore)) {
+    const key = f.kind === 'template' ? `${f.rule}\0${f.scope}\0${f.type ?? ''}` : f.id;
+    const e = entries.get(key);
+    if (!e) {
+      entries.set(key, { ...f, ids: [f.id], components: f.component ? [f.component] : [] });
+      continue;
+    }
+    e.ids.push(f.id);
+    if (f.component) e.components.push(f.component);
+    e.pages = [...new Set([...e.pages, ...f.pages])].sort();
+    e.pageCount = e.pages.length;
+    e.occurrences += f.occurrences;
+    e.viewports = [...new Set([...e.viewports, ...f.viewports])];
+    e.examples = [...e.examples, ...f.examples].slice(0, 5);
+  }
+  return [...entries.values()].slice(0, count).map(({ id, component, ...rest }) => rest);
 }
