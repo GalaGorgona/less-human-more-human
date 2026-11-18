@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { normalizeFindings, wcagFromTags, levelFromTags, countByImpact } from '../src/analyze/normalize.js';
+
+const sample = JSON.parse(readFileSync(new URL('./fixtures/axe-sample.json', import.meta.url), 'utf8'));
+
+test('extracts WCAG criteria and level from axe tags', () => {
+  assert.deepEqual(wcagFromTags(['wcag2a', 'wcag143', 'EN-9.1.4.3']), ['1.4.3']);
+  assert.deepEqual(wcagFromTags(['wcag2411', 'wcag1410', 'wcag22aa']), ['2.4.11', '1.4.10']);
+  assert.equal(levelFromTags(['wcag2a', 'wcag111']), 'A');
+  assert.equal(levelFromTags(['wcag21aa', 'wcag143']), 'AA');
+  assert.equal(levelFromTags(['wcag22aa', 'wcag258']), 'AA');
+});
+
+test('merges a rule that fails in both viewports into one finding', () => {
+  const f = normalizeFindings(sample).find((x) => x.id === 'image-alt');
+  assert.deepEqual(f.viewports, ['mobile', 'desktop']);
+  assert.equal(f.inAllViewports, true);
+  assert.deepEqual(f.wcag, ['1.1.1']);
+  assert.equal(f.level, 'A');
+  assert.equal(f.axeImpact, 'critical', 'keeps the most severe impact');
+  const bySelector = Object.fromEntries(f.elements.map((e) => [e.selector, e.viewports]));
+  assert.deepEqual(bySelector['img:nth-child(1)'], ['mobile', 'desktop']);
+  assert.deepEqual(bySelector['img:nth-child(2)'], ['mobile']);
+  assert.deepEqual(bySelector['iframe img.c'], ['desktop']);
+});
+
+test('marks a rule that fails in one viewport only', () => {
+  const findings = normalizeFindings(sample);
+  const target = findings.find((x) => x.id === 'target-size');
+  const link = findings.find((x) => x.id === 'link-name');
+  assert.deepEqual(target.viewports, ['mobile']);
+  assert.equal(target.inAllViewports, false);
+  assert.deepEqual(link.viewports, ['desktop']);
+  assert.deepEqual(link.wcag, ['2.4.4', '4.1.2']);
+  assert.equal(findings.length, 3);
+});
+
+test('ignores viewports that could not be analysed and counts by impact', () => {
+  const data = { results: [{ viewport: 'mobile', error: { code: 'http', status: 500 } }, sample.results[1]] };
+  const findings = normalizeFindings(data);
+  assert.ok(findings.every((f) => f.inAllViewports));
+  assert.deepEqual(countByImpact(normalizeFindings(sample)), { critical: 1, serious: 2 });
+});

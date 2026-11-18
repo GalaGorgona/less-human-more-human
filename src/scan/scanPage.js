@@ -22,7 +22,7 @@ async function scanInViewport(browser, url, name) {
     // Best effort: late requests should not make the scan fail.
     await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {});
     if (result.status !== null && result.status >= 400) {
-      result.error = `The page answered with HTTP ${result.status}.`;
+      result.error = { code: 'http', status: result.status };
       return result;
     }
     const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
@@ -33,7 +33,7 @@ async function scanInViewport(browser, url, name) {
     result.inapplicable = axe.inapplicable;
     result.axeVersion = axe.testEngine?.version ?? null;
   } catch (err) {
-    result.error = err.message.split('\n')[0];
+    result.error = { code: 'failed', detail: err.message.split('\n')[0] };
   } finally {
     await context.close();
   }

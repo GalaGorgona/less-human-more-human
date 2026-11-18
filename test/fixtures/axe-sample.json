@@ -1,0 +1,27 @@
+{
+  "url": "https://example.test/",
+  "results": [
+    {
+      "viewport": "mobile",
+      "error": null,
+      "violations": [
+        { "id": "image-alt", "impact": "critical", "help": "Images must have alternative text", "helpUrl": "https://example.test/image-alt", "tags": ["cat.text-alternatives", "wcag2a", "wcag111", "EN-301-549"],
+          "nodes": [ { "html": "<img src=\"a.png\">", "target": ["img:nth-child(1)"] }, { "html": "<img src=\"b.png\">", "target": ["img:nth-child(2)"] } ] },
+        { "id": "target-size", "impact": "serious", "help": "Touch targets", "helpUrl": "https://example.test/target-size", "tags": ["wcag22aa", "wcag258"],
+          "nodes": [ { "html": "<a href=\"#\">x</a>", "target": ["a.small"] } ] }
+      ],
+      "incomplete": []
+    },
+    {
+      "viewport": "desktop",
+      "error": null,
+      "violations": [
+        { "id": "image-alt", "impact": "serious", "help": "Images must have alternative text", "helpUrl": "https://example.test/image-alt", "tags": ["wcag2a", "wcag111"],
+          "nodes": [ { "html": "<img src=\"a.png\">", "target": ["img:nth-child(1)"] }, { "html": "<img src=\"c.png\">", "target": [["iframe", "img.c"]] } ] },
+        { "id": "link-name", "impact": "serious", "help": "Links must have discernible text", "helpUrl": "https://example.test/link-name", "tags": ["wcag2a", "wcag244", "wcag412"],
+          "nodes": [ { "html": "<a href=\"/\"></a>", "target": ["a.logo"] } ] }
+      ],
+      "incomplete": []
+    }
+  ]
+}

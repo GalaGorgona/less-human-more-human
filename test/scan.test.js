@@ -34,7 +34,7 @@ after(() => server.close());
 // Async on purpose: the test server lives in this process and must keep answering.
 const cli = (...args) =>
   new Promise((resolve) =>
-    execFile(process.execPath, [CLI, ...args], { encoding: 'utf8' }, (err, stdout, stderr) =>
+    execFile(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'en_US.UTF-8' } }, (err, stdout, stderr) =>
       resolve({ status: err ? err.code : 0, stdout, stderr })));
 
 test('finds known errors in both viewports and saves raw JSON', async () => {
@@ -63,6 +63,26 @@ test('without --page it explains and exits with an error', async () => {
   const r = await cli(`${base}/bad`);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /next phase/);
+});
+
+test('--lang es switches the terminal messages and an invalid language is rejected', async () => {
+  const es = await cli(`${base}/bad`, '--lang', 'es');
+  assert.equal(es.status, 2);
+  assert.match(es.stderr, /siguiente fase/);
+  const bad = await cli(`${base}/bad`, '--page', '--lang', 'fr');
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /Invalid language/);
+});
+
+test('saves findings.json with the findings of both viewports merged', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'lhmh-'));
+  const r = await cli(`${base}/responsive`, '--page', '--out', out, '--lang', 'en');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Findings: 2 \(2 critical\)/);
+  const { findings } = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
+  const byId = Object.fromEntries(findings.map((f) => [f.id, f]));
+  assert.deepEqual(byId['button-name'].viewports, ['mobile']);
+  assert.deepEqual(byId['image-alt'].viewports, ['desktop']);
 });
 
 test('invalid URL and invalid viewport are rejected', async () => {

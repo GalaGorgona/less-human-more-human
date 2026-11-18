@@ -1,35 +1,56 @@
-// Builds the readable terminal summary from the raw scan data. Pure function: no I/O.
+// Builds the readable terminal summary. Pure function: no I/O.
+import { axeHelp } from '../i18n/index.js';
+import { explain } from '../analyze/explanations.js';
+import { IMPACTS_BY_SEVERITY, countByImpact } from '../analyze/normalize.js';
 
-const IMPACT_ORDER = ['critical', 'serious', 'moderate', 'minor'];
+const rank = (impact) => {
+  const i = IMPACTS_BY_SEVERITY.indexOf(impact);
+  return i === -1 ? IMPACTS_BY_SEVERITY.length : i;
+};
 
-function impactRank(impact) {
-  const i = IMPACT_ORDER.indexOf(impact);
-  return i === -1 ? IMPACT_ORDER.length : i;
+// Rule description in the report language: axe's own translation, else our title, else axe's English.
+function ruleHelp(rule, t) {
+  const axe = axeHelp(rule, t.lang);
+  if (t.lang === 'en' || axe !== rule.help) return axe;
+  return explain(rule.id, t)?.title ?? axe;
 }
 
-function plural(n, one, many) {
-  return `${n} ${n === 1 ? one : many}`;
+export function viewportLabel(name, t) {
+  return t(`cli.viewport.${name}`);
 }
 
-export function formatSummary(data) {
+export function errorReason(error, t) {
+  return error.code === 'http' ? t('cli.reason.http', { status: error.status }) : t('cli.reason.failed', { detail: error.detail });
+}
+
+export function formatSummary(data, findings, t) {
   const lines = [];
   for (const r of data.results) {
     lines.push('');
+    const viewport = viewportLabel(r.viewport, t);
     if (r.error) {
-      lines.push(`${r.viewport}: could not be analysed. ${r.error}`);
+      lines.push(t('cli.viewport_failed', { viewport, reason: errorReason(r.error, t) }));
       continue;
     }
-    lines.push(`${r.viewport}: ${plural(r.violations.length, 'rule failed', 'rules failed')}, ${r.incomplete.length} to review by hand`);
-    const sorted = [...r.violations].sort(
-      (a, b) => impactRank(a.impact) - impactRank(b.impact) || a.id.localeCompare(b.id),
-    );
+    lines.push(t.plural('cli.viewport_header', r.violations.length, { viewport, review: r.incomplete.length }));
+    const sorted = [...r.violations].sort((a, b) => rank(a.impact) - rank(b.impact) || a.id.localeCompare(b.id));
     for (const v of sorted) {
-      const impact = (v.impact ?? 'unknown').padEnd(8);
-      lines.push(`  ${impact} ${v.id} (${plural(v.nodes.length, 'element', 'elements')}): ${v.help}`);
+      const impact = t(`impact.${v.impact ?? 'unknown'}`).padEnd(9);
+      lines.push('  ' + t.plural('cli.rule_line', v.nodes.length, { impact, rule: v.id, help: ruleHelp(v, t) }));
     }
   }
   lines.push('');
-  lines.push('Automatic analysis detects only part of the accessibility problems.');
-  lines.push('This is not a compliance result: the rest needs human review.');
+  if (findings.length === 0) {
+    lines.push(t('cli.findings_none'));
+  } else {
+    const counts = countByImpact(findings);
+    const breakdown = IMPACTS_BY_SEVERITY.filter((i) => counts[i])
+      .map((i) => t('cli.breakdown_item', { count: counts[i], impact: t(`impact.${i}${counts[i] === 1 ? '' : '_plural'}`) }))
+      .join(', ');
+    lines.push(t('cli.findings_summary', { total: findings.length, breakdown }));
+  }
+  lines.push('');
+  lines.push(t('cli.limits_1'));
+  lines.push(t('cli.limits_2'));
   return lines.join('\n');
 }
