@@ -1,0 +1,488 @@
+// report.html (CLAUDE.md, section 10): one self-contained file, WCAG 2.2 AA, in the Gorgona Studio visual direction.
+// buildReportHtml is pure: images come in as a map from relative path to the URL to use (data URI or relative path).
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { LEVELS } from '../analyze/impact.js';
+import { explain, wcagName } from '../analyze/explanations.js';
+import { VERDICTS } from '../analyze/matrix.js';
+import { GROUPS } from '../manual/checks.js';
+import { reasonText, ruleHelp, titleOf, scopeText, viewportLabel, errorReason, formatBytes, durationText } from '../cli/summary.js';
+import { LOGO_SVG } from './logo.js';
+import { EXAMPLES } from './examples.js';
+
+const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+const read = (name) => readFileSync(new URL(`./assets/${name}`, import.meta.url));
+const FONT_FACE = `@font-face{font-family:'Inter Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${read('inter-latin-wght-normal.woff2').toString('base64')}) format('woff2');}`;
+const CSS = FONT_FACE + read('report.css').toString('utf8');
+const SCRIPT = read('report.js').toString('utf8');
+
+export const REPO_URL = 'https://github.com/GalaGorgona/less-human-more-human';
+export const FOOTER_TEXT = 'Generated with Less Human, More Human, an open-source tool by Gala Hidalgo, Gorgona Studio';
+export const EMBED_LIMIT_BYTES = 5 * 1024 * 1024;
+const SYMBOLS = { fail: '✕', possible: '!', pending: '…', na: '–', pass: '✓' };
+const ASSIST_CHIP = { signs: ['possible', '!'], 'no-signs': ['pending', '…'], unable: ['na', '–'] };
+const AFFECTS = [
+  [/^1\.1\.|^1\.2\.|^1\.3\.1|^1\.3\.2|^4\.1\./, ['screenreader']],
+  [/^1\.4\.1$/, ['colorblind', 'lowvision']],
+  [/^1\.4\.(3|4|10|11|12|13)$/, ['lowvision']],
+  [/^2\.1\.|^2\.4\.(1|3|7|11)$/, ['keyboard', 'screenreader']],
+  [/^2\.5\./, ['mobile', 'keyboard']],
+  [/^2\.[2-4]\.|^3\./, ['cognitive', 'screenreader']],
+];
+const RAW = Symbol('raw');
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const raw = (html) => ({ [RAW]: true, html });
+
+// Text helpers. x() escapes the text and the values, turns **bold** into <strong> and fills {vars}; values made with raw() are kept as HTML.
+function helpers(t) {
+  const x = (key, vars = {}) => {
+    const html = esc(t(key)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    return html.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? (vars[name]?.[RAW] ? vars[name].html : esc(vars[name])) : m));
+  };
+  const xp = (key, count, vars = {}) => x(`${key}_${count === 1 ? 'one' : 'other'}`, { count, ...vars });
+  return { x, xp };
+}
+
+const slugId = (id) => String(id).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
+const hostOf = (url) => { try { return new URL(url).host; } catch { return url; } };
+const link = (url, text = url) => `<a class="url" href="${esc(url)}">${esc(text)}</a>`;
+const code = (s) => `<code>${esc(s)}</code>`;
+// Visible text of an element sometimes comes twice in a row (icon label plus its tooltip): show it once.
+const once = (text) => { const h = text.length / 2; return Number.isInteger(h) && h > 0 && text.slice(0, h) === text.slice(h) ? text.slice(0, h) : text; };
+const chip = (verdict, label, symbol = SYMBOLS[verdict]) => `<span class="v v-${verdict}"><b aria-hidden="true">${symbol}</b> ${esc(label)}</span>`;
+
+// The relative image paths the report refers to (screenshots and thumbnails), found anywhere in the manual checks.
+export function collectImagePaths(analysis) {
+  const found = new Set();
+  const walk = (value) => {
+    if (typeof value === 'string') { if (/^(screenshots|images)\/[^/]+\.(png|jpe?g)$/i.test(value)) found.add(value); }
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') Object.values(value).forEach(walk);
+  };
+  for (const c of analysis.manual.checks) walk(c.assist?.evidence);
+  return [...found];
+}
+
+// Reads the images from the report folder. Embedded as data URIs if the total is small enough; otherwise the report keeps
+// relative paths to the folder (and the CLI warns). Returns { map, embedded, bytes, missing }.
+export async function loadImages(outDir, paths, limit = EMBED_LIMIT_BYTES) {
+  const files = [];
+  let bytes = 0;
+  for (const rel of paths) {
+    try {
+      const buffer = await readFile(path.join(outDir, rel));
+      files.push([rel, buffer]);
+      bytes += buffer.length;
+    } catch { /* missing file: the report shows no image */ }
+  }
+  const embedded = bytes <= limit;
+  const mime = (rel) => (/\.png$/i.test(rel) ? 'image/png' : 'image/jpeg');
+  const map = new Map(files.map(([rel, buffer]) => [rel, embedded ? `data:${mime(rel)};base64,${buffer.toString('base64')}` : rel]));
+  return { map, embedded, bytes, missing: paths.length - files.length };
+}
+
+export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) {
+  const { x, xp } = helpers(t);
+  const host = hostOf(data.url);
+  const analysed = data.pages.filter((p) => !p.skipped && p.results.some((r) => !r.error));
+  const viewports = data.viewports ?? [];
+  const viewportsText = viewports.map((v) => viewportLabel(v, t)).join(t('cli.viewports_sep'));
+  const date = new Date(data.scannedAt).toLocaleDateString(t.lang === 'es' ? 'es-ES' : 'en-GB', { dateStyle: 'long' });
+  const { findings, startHere, manual, matrix, external, weight, beyond } = analysis;
+  const findingNo = new Map(findings.map((f, i) => [f.id, i + 1]));
+  const img = (rel) => images.get(rel) ?? null;
+
+  const figure = (rel, alt, cls = '') => {
+    const src = img(rel);
+    return src ? `<figure class="${cls}"><img class="captura" src="${esc(src)}" alt="${esc(alt)}" loading="lazy"></figure>` : '';
+  };
+  const section = (id, n, title, body) => `
+  <section class="bloque" id="${id}" aria-labelledby="h-${id}">
+    <div class="contenedor">
+      <header><span class="n" aria-hidden="true">${String(n).padStart(2, '0')}</span><h2 id="h-${id}">${esc(title)}</h2></header>
+      ${body}
+    </div>
+  </section>`;
+  const tags = (list) => `<ul class="etiquetas" aria-label="${esc(t('report.classification'))}">${list.join('')}</ul>`;
+  const tag = (html, strong = false) => `<li class="etiqueta${strong ? ' fuerte' : ''}">${html}</li>`;
+  const bars = (level) => `<span class="nivel" aria-hidden="true">${LEVELS.slice().reverse().map((l, i) => `<i${i < LEVELS.length - LEVELS.indexOf(level) ? '' : ' class="off"'}></i>`).join('')}</span>`;
+  const scopeKind = (f) => (f.scope ? t(`report.scope_kind.${f.scope}`) : '');
+
+  // ---- Header and navigation
+  const header = `
+<header class="cabecera">
+  <div class="contenedor">
+    <div class="marca">
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" fill="#0B0B0A"/><circle cx="16" cy="16" r="7" fill="none" stroke="#CCFF00" stroke-width="3"/></svg>
+      <span>Less Human, More Human</span>
+      ${LOGO_SVG}
+    </div>
+    <p class="eyebrow">${esc(t('report.eyebrow'))}</p>
+    <h1>${esc(host)}</h1>
+    <p class="meta">${esc(date)} · ${esc(t.plural('report.pages_count', analysed.length))} · ${esc(viewportsText)} · ${esc(t(`report.depth.${data.depth ?? 'full'}`))}</p>
+    <div class="limites" role="note" aria-labelledby="limites-t">
+      <span class="dot" aria-hidden="true"></span>
+      <div>
+        <strong id="limites-t">${esc(t('report.limits_title'))}</strong>
+        <p>${esc(t('cli.limits_1'))} ${esc(t('cli.limits_2'))}</p>
+      </div>
+    </div>
+  </div>
+</header>`;
+  const sections = ['resumen', 'empezar', 'hallazgos', 'mas-alla', 'manuales', 'matriz', 'no-auditado', 'peso', 'metodologia'];
+  const nav = `
+<nav class="secciones" aria-label="${esc(t('report.nav_label'))}">
+  <div class="contenedor"><ul>${sections.map((id) => `<li><a href="#${id}">${esc(t(`report.nav.${id}`))}</a></li>`).join('')}</ul></div>
+</nav>`;
+
+  // ---- 1. Summary
+  const sample = data.sample ?? {};
+  const methodLine = data.mode === 'page' ? 'report.summary_page' : data.mode === 'urls' ? 'report.summary_urls' : sample.sitemapFound ? 'report.summary_sitemap' : 'report.summary_menu';
+  const pagesPhrase = t.plural('report.pages_count', analysed.length);
+  const warnLines = [];
+  if (data.mode === 'site') {
+    warnLines.push(sample.sitemapFound ? t('cli.sitemap_found', { count: sample.candidates, files: sample.sitemaps?.length ?? 0 }) : t('cli.no_sitemap', { count: sample.candidates }));
+    warnLines.push(sample.robots === 'respected' ? t('cli.robots_respected') : t('cli.robots_ignored'));
+  }
+  for (const w of sample.warnings ?? []) {
+    if (w.code === 'no-sitemap') continue;
+    if (w.code === 'mandatory-limit') {
+      const names = w.detail.map((k) => (k === 'not-found' ? t('reason.not-found') : t(`reason.mandatory.${k}`))).join(', ');
+      warnLines.push(t.plural('warn.mandatory-limit', w.detail.length, { pages: names }));
+    } else warnLines.push(w.code === 'mandatory-missing' ? t(`warn.mandatory-missing.${w.detail}`) : t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
+  }
+  const pageOutcome = (page) => {
+    if (page.skipped) return t(`skip.${page.skipped.code}`, { target: page.skipped.target ?? '' });
+    if (page.results.every((r) => r.error)) return t('cli.viewport_failed_short', { reason: errorReason(page.results[0].error, t) });
+    const own = analysis.pageFindings.filter((f) => f.page === page.url).length;
+    return own ? t.plural('cli.page_findings', own, { total: own }) : t('cli.page_no_findings');
+  };
+  const pageList = `<ol class="lista-simple">${data.pages.map((p) => `<li>${link(p.url)}<br><span class="meta">${esc(p.reasons.map((r) => reasonText(r, t)).join('; '))}</span><br><span class="meta">${esc(pageOutcome(p))}</span></li>`).join('')}</ol>`;
+  const byLevel = analysis.summary.byLevel;
+  const templates = (analysis.summary.byScope.global ?? 0) + (analysis.summary.byScope.type ?? 0);
+  const counts = matrix.counts;
+  const datoBoxes = VERDICTS.map((v) => `<li class="dato">${chip(v, t(`matrix.verdict.${v}`))}<b data-count="${v}">${counts[v]}</b><small>${esc(t(`report.matrix_caption.${v}`))}</small></li>`).join('');
+  const alertIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.25"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg>';
+  const summary = section('resumen', 1, t('report.nav.resumen'), `
+      <p class="lectura">${x(methodLine, { pages: pagesPhrase, viewports: viewportsText })}<br><em>${esc(t('report.summary_note'))}</em></p>
+      ${findings.length ? `<ul class="cifras" aria-label="${esc(t('report.by_impact'))}">
+        ${LEVELS.map((l) => `<li><b>${byLevel[l]}</b><span>${esc(t(`report.level_plural.${l}`))}</span></li>`).join('')}
+        ${templates ? `<li><b>${templates}</b><span>${esc(t('report.fix_once'))}</span></li>` : ''}
+      </ul>` : `<p class="lectura">${esc(t('report.no_findings'))}</p>`}
+      <div class="resumen-datos">
+        <h3>${esc(t('report.matrix_summary'))}</h3>
+        <ul class="datos" aria-label="${esc(t('report.by_verdict'))}">${datoBoxes}</ul>
+        <p class="aviso" role="note" data-incomplete${matrix.incomplete ? '' : ' hidden'}>${alertIcon}<span>${x('report.incomplete', { count: raw(`<span data-count="pending">${counts.pending}</span>`) })}</span></p>
+        <p class="aviso suave" role="note" data-complete${matrix.incomplete ? ' hidden' : ''}>${alertIcon}<span>${x('report.complete_check')}</span></p>
+      </div>
+      <details>
+        <summary>${esc(t('report.sample_summary', { count: data.pages.length }))}</summary>
+        ${warnLines.length ? `<ul class="lista-simple">${warnLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+        ${pageList}
+      </details>`);
+
+  // ---- 2. Where to start
+  const startItems = startHere.map((f) => {
+    const first = findingNo.get(f.ids[0]);
+    const e = explain(f.rule, t);
+    return `<li>
+        <div>
+          <h3><a href="#f-${first}">${esc(titleOf(f, t))}</a></h3>
+          ${tags([tag(`${bars(f.impact)} ${esc(t(`level.${f.impact}`))}`, true), tag(esc(t(`effort.${f.effort}`))), f.scope ? tag(esc(scopeKind(f))) : ''].filter(Boolean))}
+          <p>${esc(scopeText(f, t))}${scopeText(f, t) ? '. ' : ''}${esc(t('report.pages_of', { count: f.pageCount, total: f.totalPages }))}, ${esc(t.plural('report.where_count', f.occurrences))}.</p>
+          ${e ? `<p class="meta">${x(`rule.${f.rule}.fix`)}</p>` : ''}
+        </div>
+      </li>`;
+  }).join('');
+  const start = section('empezar', 2, t('report.nav.empezar'), findings.length
+    ? `<p class="lectura">${x('report.start_intro')}</p><ol class="empezar">${startItems}</ol>`
+    : `<p class="lectura">${esc(t('report.no_findings'))}</p>`);
+
+  // ---- 3. Findings
+  const affectsText = (f) => {
+    const keys = new Set();
+    for (const id of f.wcag) for (const [re, list] of AFFECTS) if (re.test(id)) list.forEach((k) => keys.add(k));
+    return keys.size ? [...keys].map((k) => t(`report.affects.${k}`)).join(', ') : t('report.affects.generic');
+  };
+  const findingHtml = (f) => {
+    const no = findingNo.get(f.id);
+    const e = explain(f.rule, t);
+    const example = EXAMPLES[f.rule];
+    const help = ruleHelp({ id: f.rule, help: f.help }, t);
+    const criteria = f.wcag.length ? `WCAG ${f.wcag.join(' · ')} · ${f.level}` : f.relatedWcag?.length ? `${t('report.related_criteria')} ${f.relatedWcag.join(' · ')}` : '';
+    const names = f.wcag.map((id) => wcagName(id, t)).filter((n) => n.name).map((n) => `${n.id} ${n.name}`).join('; ');
+    const examples = f.examples.map((ex) => `<div class="ejemplo"><code class="sel">${esc(ex.selector)}</code><pre>${esc(ex.html)}</pre><span class="meta">${esc(ex.page)}${ex.viewports?.length ? ` · ${esc(ex.viewports.map((v) => viewportLabel(v, t)).join(', '))}` : ''}</span></div>`).join('');
+    return `
+      <article class="hallazgo" id="f-${no}" aria-labelledby="f-${no}-t">
+        <p class="eyebrow" style="color:var(--texto-suave)">${esc(t(`level.${f.impact}`))}${f.scope ? ` · ${esc(scopeKind(f))}` : ''}</p>
+        <h4 id="f-${no}-t">${esc(titleOf(f, t))}</h4>
+        ${tags([
+          tag(`${bars(f.impact)} ${esc(t('report.impact'))}: ${esc(t(`level.${f.impact}`))}`, true),
+          tag(`${esc(t('report.effort'))}: ${esc(t(`effort.${f.effort}`))}`),
+          scopeText(f, t) ? tag(`${esc(t('report.scope'))}: ${esc(scopeText(f, t))}`) : '',
+          criteria ? tag(esc(criteria)) : '',
+          f.own ? tag(esc(t('report.own_check'))) : '',
+        ].filter(Boolean))}
+        ${f.impactRaised ? `<p class="meta">${esc(t('cli.raised', { from: t(`level.${f.baseImpact}`), reasons: f.impactReasons.map((r) => t(`raise.${r}`)).join(', ') }))}</p>` : ''}
+        ${f.context ? `<p class="meta">${esc(t(`context.${f.context}`))}</p>` : ''}
+        ${f.component ? `<p class="meta">${esc(t('cli.component', { selector: f.component }))}</p>` : ''}
+        <dl class="ficha">
+          <dt>${esc(t('report.what'))}</dt><dd>${e ? x(`rule.${f.rule}.what`) : esc(help)}${names ? `<br><span class="meta">${esc(names)}</span>` : ''}</dd>
+          <dt>${esc(t('report.who'))}</dt><dd>${e ? x(`rule.${f.rule}.who`) : esc(affectsText(f))}</dd>
+          <dt>${esc(t('report.where'))}</dt><dd>${x('report.where_text', { pages: raw(`<strong>${esc(t('report.pages_of', { count: f.pageCount, total: f.totalPages }))}</strong>`), occurrences: t.plural('report.where_count', f.occurrences) })}</dd>
+        </dl>
+        <h5>${esc(t('report.how_to_fix'))}</h5>
+        <p class="lectura">${e ? x(`rule.${f.rule}.fix`) : esc(t('report.fix_generic', { help }))}${f.helpUrl ? ` <a href="${esc(f.helpUrl)}">${esc(t('report.learn_more'))}</a>` : ''}</p>
+        ${example ? `<div class="antes-despues" role="group" aria-label="${esc(t('report.code_example'))}">
+          <figure class="antes"><figcaption>${esc(t('report.before'))}</figcaption><pre>${esc(example.before)}</pre></figure>
+          <figure class="despues"><figcaption>${esc(t('report.after'))}</figcaption><pre>${esc(example.after)}</pre></figure>
+        </div>` : ''}
+        ${examples ? `<details><summary>${esc(t('report.examples', { shown: f.examples.length, total: f.occurrences }))}</summary>${examples}</details>` : ''}
+      </article>`;
+  };
+  const groups = LEVELS.map((level) => {
+    const list = findings.filter((f) => f.impact === level);
+    if (!list.length) return '';
+    return `<h3 class="grupo">${esc(t(`report.level_plural.${level}`))} <span class="meta">${esc(t.plural('report.findings_count', list.length))}</span></h3>${list.map(findingHtml).join('')}`;
+  }).join('');
+  const findingsSection = section('hallazgos', 3, t('report.nav.hallazgos'), findings.length ? `<p class="lectura">${x('report.findings_intro')}</p>${groups}` : `<p class="lectura">${esc(t('report.no_findings'))}</p>`);
+
+  // ---- 4. Beyond WCAG
+  const cb = analysis.cookieBanner;
+  const foreignSheets = Object.values(analysis.components.byPage).some((p) => p.animations?.unreadableSheets > 0);
+  const beyondItems = [];
+  for (const o of beyond.overlays) {
+    beyondItems.push(`<li><strong>${esc(o.kind === 'toolbar' ? `${t('external.kind.overlay')}: ${o.detail}` : o.name)}</strong><br>${x('report.overlay_text')}<br><span class="meta">${esc(t.plural('report.pages_count', o.pageCount))}</span></li>`);
+  }
+  if (cb) {
+    beyondItems.push(cb.found
+      ? `<li><strong>${esc(t('component.cookie-banner'))}</strong><br>${esc(t('cli.cookie_found', { pages: cb.pages, total: cb.of, platform: cb.platforms.map((p) => (p === 'generic' ? t('cli.cookie_generic') : p)).join(', ') }))} ${esc(t('cli.cookie_details', { covers: cb.covers, first: cb.firstInTabOrder, closable: cb.closableWithKeyboard, pages: cb.pages }))}</li>`
+      : `<li><strong>${esc(t('component.cookie-banner'))}</strong><br>${esc(t('cli.cookie_none'))}</li>`);
+  }
+  if (foreignSheets) beyondItems.push(`<li>${esc(t('cli.animations_foreign'))}</li>`);
+  const beyondSection = section('mas-alla', 4, t('report.nav.mas-alla'), `
+      <p class="lectura">${x('report.beyond_intro')}</p>
+      ${beyondItems.length ? `<ul class="lista-simple">${beyondItems.join('')}</ul>` : `<p class="vacio">${esc(t('report.beyond_none'))}</p>`}
+      <p class="lectura sub-note">${x('report.beyond_manual')}</p>`);
+
+  // ---- 5. Manual checks
+  const checkName = (c) => (c.group === 'review' ? t('manual.review.name', { rule: c.rule }) : t(`manual.${c.id}.name`));
+  const checkReason = (c) => (c.reason.code === 'detected' ? t.plural('manual.reason.detected', c.reason.count) : t(`manual.reason.${c.reason.code}`));
+  const exampleList = (items, render) => `<ul>${items.map((i) => `<li>${render(i)}</li>`).join('')}</ul>`;
+  const evidence = (c) => {
+    const a = c.assist;
+    if (!a) return '';
+    const e = a.evidence;
+    let body = '';
+    const pagesOnly = (list, detail) => exampleList(list, (p) => `${link(p.url)}${detail ? ` <span class="meta">${esc(detail(p))}</span>` : ''}`);
+    switch (c.id) {
+      case 'reflow-320':
+        body = `<p>${x('report.ev.reflow', { signs: e.signs, checked: e.checked })}</p>` + e.pages.map((p) => `<p>${link(p.url)} <span class="meta">${esc(t('report.ev.scroll_width', { width: p.scrollWidth }))}</span></p>${exampleList(p.offenders, (o) => `${code(o.selector)} <span class="meta">+${o.overshoot}px</span>`)}<div class="capturas">${figure(p.screenshot, t('report.ev.reflow_shot', { url: p.url }), 'ancha')}</div>`).join('');
+        break;
+      case 'kb-skip-link':
+        body = `<p>${x('report.ev.skip', { signs: e.signs, checked: e.checked })}</p>` + pagesOnly(e.pages, (p) => t(`report.ev.skip_status.${p.status}`));
+        break;
+      case 'kb-no-traps':
+        body = `<p>${x('report.ev.traps', { signs: e.signs, checked: e.checked })}</p>` + pagesOnly(e.pages, (p) => t('report.ev.trap_detail', { elements: p.elements, period: p.period }));
+        break;
+      case 'kb-focus-visible':
+        body = `<p>${x('report.ev.focus', { invisible: e.invisibleCount, covered: e.coveredCount, tested: e.tested })}</p>`
+          + (e.invisible.length ? `<h5>${esc(t('report.ev.focus_invisible'))}</h5>${exampleList(e.invisible, (i) => `${code(i.selector)}${i.text ? ` «${esc(once(i.text))}»` : ''} <span class="meta">${esc(i.url)}</span>${i.screenshots ? `<div class="capturas">${figure(i.screenshots.withoutFocus, t('report.ev.without_focus', { selector: i.selector }))}${figure(i.screenshots.withFocus, t('report.ev.with_focus', { selector: i.selector }))}</div>` : ''}`)}` : '')
+          + (e.covered.length ? `<h5>${esc(t('report.ev.focus_covered'))}</h5>${exampleList(e.covered, (i) => `${code(i.selector)}${i.text ? ` «${esc(once(i.text))}»` : ''} <span class="meta">${esc(t('report.ev.covered_by', { by: i.by }))} · ${esc(i.url)}</span>${i.screenshot ? `<div class="capturas">${figure(i.screenshot, t('report.ev.covered_shot', { selector: i.selector }), 'ancha')}</div>` : ''}`)}` : '')
+          + (e.weakCount ? `<p class="meta">${esc(t.plural('report.ev.weak', e.weakCount))}</p>` : '');
+        break;
+      case 'kb-no-context-change':
+        body = `<p>${x('report.ev.context', { signs: e.signs, checked: e.checked })}</p>` + pagesOnly(e.pages, (p) => t('report.ev.context_detail', { from: p.from ?? '', to: p.to ?? '' }));
+        break;
+      case 'kb-tab-walk':
+        body = `<p>${esc(t('assist.detail.walked', { pages: e.checked }))}</p>` + pagesOnly(e.pages, (p) => t('report.ev.walk_detail', { presses: p.presses, focusables: p.focusables }));
+        break;
+      case 'alt-quality':
+        body = `<p>${x('report.ev.alt', { flagged: e.flagged, images: e.images })}</p><p class="meta">${esc(Object.entries(e.byFlag).filter(([, n]) => n).map(([k, n]) => `${t(`report.ev.alt_flag.${k}`)}: ${n}`).join(' · '))}</p>`
+          + exampleList(e.examples, (i) => `${i.thumb && img(i.thumb) ? `<img class="miniatura-img" src="${esc(img(i.thumb))}" alt="">` : ''}${i.alt ? `alt «${esc(i.alt)}»` : esc(t('report.ev.no_alt'))} <span class="meta">${esc(i.flags.map((k) => t(`report.ev.alt_flag.${k}`)).join(', '))}</span><br>${code(i.selector ?? i.src ?? '')}`);
+        break;
+      case 'link-purpose':
+        body = `<p>${x('report.ev.links', { generic: e.generic, ambiguous: e.ambiguous, empty: e.empty })}</p>` + exampleList(e.examples, (k) => `«${esc(k.text || t('report.ev.no_text'))}» → ${code(k.href ?? '')}`);
+        break;
+      case 'headings-outline':
+        body = `<p>${x('report.ev.headings', { skipped: e.skipped, empty: e.empty, noh1: e.pagesWithoutH1Count })}</p>` + exampleList(e.examples, (h) => `h${h.level} «${esc(h.text)}» <span class="meta">${esc(h.skipped ? t('report.ev.level_skip') : t('report.ev.empty_heading'))}</span>`)
+          + (e.pagesWithoutH1.length ? `<h5>${esc(t('report.ev.no_h1'))}</h5>${pagesOnly(e.pagesWithoutH1.map((url) => ({ url })))}` : '');
+        break;
+      default: return '';
+    }
+    return `<div class="evidencia">${body}</div>`;
+  };
+  const checkHtml = (c) => {
+    const id = `c-${slugId(c.id)}`;
+    const a = c.assist;
+    const [verdict, symbol] = a ? ASSIST_CHIP[a.verdict] : [];
+    const vars = c.group === 'review' ? { rule: c.rule, count: c.occurrences, help: c.help } : {};
+    const meta = [c.wcag.length ? `WCAG ${c.wcag.join(' · ')}` : '', checkReason(c), t('report.minutes', { n: c.minutes })].filter(Boolean).join(' · ');
+    const reviewExamples = c.examples ? `<div class="evidencia"><h5>${esc(t('report.ev.review_elements'))}</h5>${c.examples.map((ex) => `<div class="ejemplo"><code class="sel">${esc(ex.selector)}</code><pre>${esc(ex.html)}</pre></div>`).join('')}</div>` : '';
+    return `
+        <article class="comprobacion" id="${id}" data-signs="${a?.verdict === 'signs'}" aria-labelledby="${id}-t">
+          <h4 id="${id}-t"><label><input type="checkbox" data-check="${esc(c.id)}"> ${esc(checkName(c))}</label></h4>
+          ${a ? chip(verdict, t(`assist.verdict.${a.verdict}`), symbol) : '<span></span>'}
+          <p class="meta">${esc(meta)}</p>
+          <div class="lectura" style="grid-column:1/-1"><p><strong>${esc(t('report.check_do'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.do`, vars))}</p><p><strong>${esc(t('report.check_expect'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.expect`, vars))}</p></div>
+          ${evidence(c)}${reviewExamples}
+          ${c.pages.length ? `<details style="grid-column:1/-1"><summary>${esc(t('report.check_pages', { count: c.pages.length }))}</summary><ul class="lista-simple">${c.pages.map((u) => `<li>${link(u)}</li>`).join('')}</ul></details>` : ''}
+        </article>`;
+  };
+  const manualGroups = GROUPS.filter((g) => manual.byGroup[g]).map((g) => `<h3 class="grupo-manual">${esc(t(`manual.group.${g}`))} <span class="meta">${esc(manual.byGroup[g])}</span></h3>${manual.checks.filter((c) => c.group === g).map(checkHtml).join('')}`).join('');
+  const hasSigns = manual.checks.some((c) => c.assist?.verdict === 'signs');
+  const manualSection = section('manuales', 5, t('report.nav.manuales'), `
+      ${manual.depth === 'quick' ? `<p class="aviso suave" role="note">${alertIcon}<span>${esc(t('cli.manual_quick', { count: manual.checks.length, omitted: manual.omitted }))}</span></p>` : ''}
+      <p class="lectura" style="margin-bottom:var(--e-6)">${x('report.manual_intro', { count: manual.checks.length, time: formatMinutes(manual.totalMinutes, t) })}</p>
+      <div class="herramientas">
+        <label class="interruptor"><input type="checkbox" id="solo-indicios"${hasSigns ? '' : ' disabled'}> ${esc(t('report.filter_signs'))}</label>
+        <span class="meta" id="cuenta-filtro" role="status"></span>
+      </div>
+      ${manualGroups}`);
+
+  // ---- 6. Coverage matrix
+  const originText = (row) => {
+    const parts = [];
+    const links = (ids) => ids.map((id) => { const f = findings.find((k) => k.id === id); return f ? `<a href="#f-${findingNo.get(id)}">${esc(titleOf(f, t))}</a>` : ''; }).filter(Boolean).join(', ');
+    if (row.sources.findings.length) parts.push(x('report.origin_fail', { list: raw(links(row.sources.findings)) }));
+    if (row.sources.related.length) parts.push(x('report.origin_related', { list: raw(links(row.sources.related)) }));
+    if (row.sources.assisted.length) parts.push(x('report.origin_assisted', { list: row.sources.assisted.map((id) => t(`manual.${id}.name`)).join(', ') }));
+    if (row.sources.checks.length) parts.push(x('report.origin_checks', { list: raw(row.sources.checks.map((id) => `<a href="#c-${slugId(id)}">${esc(t(`manual.${id}.name`))}</a>`).join(', ')) }));
+    if (!parts.length) parts.push(esc(row.verdict === 'na' ? t('report.origin_na') : t('report.origin_none')));
+    return parts.join('<br>');
+  };
+  const rows = matrix.criteria.map((row) => {
+    const n = wcagName(row.id, t);
+    const options = VERDICTS.map((v) => `<option value="${v}"${v === row.verdict ? ' selected' : ''}>${esc(t(`matrix.verdict.${v}`))}</option>`).join('');
+    return `<tr>
+          <th scope="row">${esc(row.id)} <small>${esc(n.name ?? '')} · ${esc(row.level)} · ${esc(t(`matrix.automation.${row.automation}`))}</small></th>
+          <td><span data-chip="${row.id}">${chip(row.verdict, t(`matrix.verdict.${row.verdict}`))}</span>
+            <div class="edicion"><label class="meta" for="v-${slugId(row.id)}">${esc(t('report.verdict_for', { id: row.id }))}</label><select id="v-${slugId(row.id)}" data-criterion="${row.id}">${options}</select></div></td>
+          <td>${originText(row)}</td>
+          <td><div class="edicion"><label class="meta" for="n-${slugId(row.id)}">${esc(t('report.note_for', { id: row.id }))}</label><input type="text" id="n-${slugId(row.id)}" data-note="${row.id}"></div><span class="solo-lectura" data-note-text="${row.id}"></span></td>
+        </tr>`;
+  }).join('');
+  const matrixSection = section('matriz', 6, t('report.nav.matriz'), `
+      <p class="lectura" style="margin-bottom:var(--e-6)">${x('report.matrix_intro')}</p>
+      <div class="herramientas edicion">
+        <button type="button" id="exportar">${esc(t('report.export'))}</button>
+        <label class="boton secundario" for="importar">${esc(t('report.import'))}</label>
+        <input id="importar" type="file" accept="application/json" class="sr-only">
+      </div>
+      <p class="meta" id="io-status" role="status"></p>
+      <div class="herramientas"><label class="interruptor"><input type="checkbox" id="version-final"> ${esc(t('report.final_mode'))}</label></div>
+      <div class="tabla" tabindex="0" role="region" aria-labelledby="cap-matriz">
+        <table>
+          <caption id="cap-matriz">${esc(t('report.matrix_caption_table', { count: matrix.criteria.length }))}</caption>
+          <thead><tr><th scope="col">${esc(t('report.col_criterion'))}</th><th scope="col">${esc(t('report.col_verdict'))}</th><th scope="col">${esc(t('report.col_origin'))}</th><th scope="col">${esc(t('report.col_note'))}</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`);
+
+  // ---- 7. Not audited
+  const visible = external.thirdParty.filter((p) => p.visible);
+  const background = external.thirdParty.filter((p) => !p.visible);
+  const st = external.statement;
+  const thirdTable = visible.length ? `<div class="tabla" tabindex="0" role="region" aria-labelledby="cap-terceros"><table class="compacta"><caption id="cap-terceros">${esc(t('report.third_caption'))}</caption><thead><tr><th scope="col">${esc(t('report.col_name'))}</th><th scope="col">${esc(t('report.col_type'))}</th><th scope="col">${esc(t('report.col_pages'))}</th><th scope="col">${esc(t('report.col_domains'))}</th></tr></thead><tbody>${visible.map((p) => `<tr><th scope="row">${esc(p.name)}</th><td>${esc(t(`external.kind.${p.kind}`))}</td><td class="num">${p.pageCount}</td><td>${esc(p.domains.join(', '))}</td></tr>`).join('')}</tbody></table></div>` : `<p class="vacio">${esc(t('cli.third_none'))}</p>`;
+  const statementHtml = st.found
+    ? `<p>${x('report.statement_found', { url: raw(link(st.url)) })}</p><p class="meta">${esc(t(`cli.statement_contact_${st.contact === true ? 'yes' : st.contact === false ? 'no' : 'unknown'}`).trim())}</p>`
+    : `<p>${esc(t('cli.statement_none'))}</p>${st.missingFromSample ? `<p class="meta">${esc(t('cli.statement_not_sampled').trim())}</p>` : ''}`;
+  const notAudited = section('no-auditado', 7, t('report.nav.no-auditado'), `
+      <p class="lectura">${x('report.not_audited_intro')}</p>
+      <h3 class="sub">${esc(t('report.third_title'))}</h3>
+      <p class="lectura">${esc(t('report.third_intro'))}</p>
+      ${thirdTable}
+      ${background.length ? `<details><summary>${esc(t('report.third_background', { count: background.length }))}</summary><ul class="lista-simple">${background.map((p) => `<li>${esc(p.name)} <span class="meta">${esc(p.domains.join(', '))}</span></li>`).join('')}</ul></details>` : ''}
+      <h3 class="sub">${esc(t('report.docs_title'))}</h3>
+      ${external.documents.length ? `<ul class="lista-simple">${external.documents.map((d) => `<li>${link(d.url, d.text || d.url)}<br><span class="meta">${esc(t('report.docs_found_on'))} ${d.foundOn.map((u) => link(u)).join(', ')}</span></li>`).join('')}</ul>` : `<p class="vacio">${esc(t('report.docs_none'))}</p>`}
+      <h3 class="sub">${esc(t('report.statement_title'))}</h3>
+      ${statementHtml}`);
+
+  // ---- 8. Page weight
+  const weightViewports = Object.entries(weight.summary);
+  const rec = weight.recommendations;
+  const sizeList = (items, render) => `<details><summary>${esc(t('report.examples_list'))}</summary><ul class="lista-simple">${items.map((i) => `<li>${render(i)}</li>`).join('')}</ul></details>`;
+  const weightHtml = weightViewports.length ? `
+      <p class="lectura">${x('report.weight_intro')}</p>
+      <ul class="cifras" aria-label="${esc(t('report.weight_label'))}">
+        ${weightViewports.map(([v, s]) => `<li><b>${esc(formatBytes(s.averageBytes, t))}</b><span>${esc(t('report.weight_avg', { viewport: viewportLabel(v, t) }))}<br>${esc(t('report.weight_max', { size: formatBytes(s.max.bytes, t) }))} ${link(s.max.url)}</span></li>`).join('')}
+      </ul>
+      <h3 class="sub">${esc(t('report.recommendations'))}</h3>
+      ${!rec.legacyImages.count && !rec.oversizedImages.count && !rec.heavyThirdPartyScripts.length ? `<p class="vacio">${esc(t('report.weight_no_recs'))}</p>` : ''}
+      ${rec.legacyImages.count ? `<p>${esc(t('cli.weight_rec_legacy', { count: rec.legacyImages.count }).trim())}</p>${sizeList(rec.legacyImages.examples, (i) => `${link(i.url)} <span class="meta">${esc(formatBytes(i.bytes, t))}</span>`)}` : ''}
+      ${rec.oversizedImages.count ? `<p>${esc(t('cli.weight_rec_oversized', { count: rec.oversizedImages.count }).trim())}</p>${sizeList(rec.oversizedImages.examples, (i) => `${link(i.url)} <span class="meta">${esc(t('report.weight_oversized', { natural: i.naturalWidth, shown: i.shownWidth, size: formatBytes(i.bytes, t) }))}</span>`)}` : ''}
+      ${rec.heavyThirdPartyScripts.length ? `<p>${esc(t('cli.weight_rec_scripts', { domains: rec.heavyThirdPartyScripts.map((h) => h.domain).join(', ') }).trim())}</p>` : ''}
+      ${weight.thirdParty.length ? `<details><summary>${esc(t('report.weight_third_title'))}</summary><div class="tabla" tabindex="0" role="region" aria-labelledby="cap-w3"><table class="compacta"><caption id="cap-w3" class="sr-only">${esc(t('report.weight_third_title'))}</caption><thead><tr><th scope="col">${esc(t('report.col_domain'))}</th><th scope="col" class="num">${esc(t('report.col_size'))}</th><th scope="col" class="num">${esc(t('report.col_requests'))}</th><th scope="col" class="num">${esc(t('report.col_pages'))}</th></tr></thead><tbody>${weight.thirdParty.slice(0, 15).map((p) => `<tr><th scope="row">${esc(p.domain)}</th><td class="num">${esc(formatBytes(p.bytes, t))}</td><td class="num">${p.requests}</td><td class="num">${p.pages}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+      <details><summary>${esc(t('report.weight_pages_title', { count: weight.pages.length }))}</summary><div class="tabla" tabindex="0" role="region" aria-labelledby="cap-wp"><table class="compacta"><caption id="cap-wp" class="sr-only">${esc(t('report.weight_pages_title', { count: weight.pages.length }))}</caption><thead><tr><th scope="col">${esc(t('report.col_page'))}</th><th scope="col">${esc(t('report.col_viewport'))}</th><th scope="col" class="num">${esc(t('report.col_size'))}</th><th scope="col" class="num">${esc(t('report.col_requests'))}</th><th scope="col" class="num">${esc(t('report.col_images'))}</th><th scope="col" class="num">${esc(t('report.col_scripts'))}</th><th scope="col" class="num">${esc(t('report.col_third'))}</th></tr></thead><tbody>${weight.pages.map((p) => `<tr><th scope="row" class="url">${esc(p.url)}</th><td>${esc(viewportLabel(p.viewport, t))}</td><td class="num">${esc(formatBytes(p.totalBytes, t))}</td><td class="num">${p.requests}</td><td class="num">${esc(formatBytes(p.byType.images.bytes, t))}</td><td class="num">${esc(formatBytes(p.byType.scripts.bytes, t))}</td><td class="num">${esc(formatBytes(p.thirdPartyBytes, t))}</td></tr>`).join('')}</tbody></table></div></details>` : `<p class="vacio">${esc(t('report.weight_none'))}</p>`;
+  const weightSection = section('peso', 8, t('report.nav.peso'), weightHtml);
+
+  // ---- 9. Methodology
+  const pairs = [
+    [t('report.m_tool'), `Less Human, More Human ${version} · ${link(REPO_URL)}`],
+    [t('report.m_axe'), esc(data.axeVersion ?? '')],
+    [t('report.m_browser'), esc(data.browser ?? '')],
+    [t('report.m_viewports'), esc(viewports.map((v) => t(`report.m_viewport.${v}`)).join('; '))],
+    [t('report.m_rules'), esc((data.axeTags ?? []).join(', '))],
+    [t('report.m_sample'), x(`report.m_sample_${data.mode ?? 'site'}`, { max: sample.maxPages ?? '' }) + (data.mode === 'site' ? ` ${x('report.m_sample_seed', { seed: sample.seed ?? '' })}` : '')],
+    [t('report.m_robots'), esc(sample.robots === 'respected' ? t('cli.robots_respected') : t('cli.robots_ignored'))],
+    [t('report.m_depth'), esc(t(`report.depth.${data.depth ?? 'full'}`))],
+    ...(data.timing ? [[t('report.m_time'), esc(t('cli.time_summary', { actual: durationText(data.timing.actualSeconds, t), estimated: durationText(data.timing.estimatedSeconds, t) }))]] : []),
+  ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('');
+  const env = ['browsers', 'readers', 'devices'].map((k) => `<div><label for="env-${k}">${esc(t(`report.env_${k}`))}</label><input type="text" id="env-${k}" data-env="${k}" autocomplete="off"></div>`).join('');
+  const methodology = section('metodologia', 9, t('report.nav.metodologia'), `
+      <dl class="pares">${pairs}</dl>
+      <h3 class="sub">${esc(t('report.env_title'))}</h3>
+      <p class="lectura">${esc(t('report.env_intro'))}</p>
+      <div class="entorno">${env}</div>
+      <h3 class="sub">${esc(t('report.not_covered_title'))}</h3>
+      <ul class="lista-simple">${[1, 2, 3, 4, 5, 6].map((n) => `<li>${x(`report.not_covered_${n}`)}</li>`).join('')}</ul>`);
+
+  const footer = `
+<footer class="pie"><div class="contenedor"><p>${FOOTER_TEXT}. <a href="${REPO_URL}">${esc(t('report.repository'))}</a></p></div></footer>`;
+
+  const clientData = {
+    url: data.url, scannedAt: data.scannedAt,
+    verdicts: Object.fromEntries(VERDICTS.map((v) => [v, { symbol: SYMBOLS[v], label: t(`matrix.verdict.${v}`) }])),
+    text: { showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
+  };
+  const json = JSON.stringify(clientData).replace(/</g, '\\u003c');
+
+  return `<!doctype html>
+<html lang="${t.lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Less Human, More Human (Gorgona Studio)">
+<title>${esc(t('report.title', { host }))}</title>
+<style>${CSS}</style>
+</head>
+<body>
+<a class="skip" href="#main">${esc(t('report.skip'))}</a>
+${header}
+${nav}
+<main id="main" tabindex="-1">
+${summary}
+${start}
+${findingsSection}
+${beyondSection}
+${manualSection}
+${matrixSection}
+${notAudited}
+${weightSection}
+${methodology}
+</main>
+${footer}
+<script type="application/json" id="lhmh-data">${json}</script>
+<script>${SCRIPT}</script>
+</body>
+</html>
+`;
+}
+
+function formatMinutes(total, t) {
+  const h = Math.floor(total / 60);
+  const m = Math.round(total % 60);
+  return h ? t('cli.manual_time_h', { h, m }) : t('cli.manual_time_min', { m });
+}

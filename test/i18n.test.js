@@ -29,8 +29,8 @@ test('every literal key used in the code exists in the language files', () => {
   walk(root);
   for (const file of files) {
     const code = readFileSync(file, 'utf8');
-    for (const m of code.matchAll(/\bt\(\s*'([a-z0-9_.-]+)'/g)) assert.ok(m[1] in en, `${m[1]} (${file}) missing`);
-    for (const m of code.matchAll(/\bt\.plural\(\s*'([a-z0-9_.-]+)'/g)) {
+    for (const m of code.matchAll(/\b(?:t|x)\(\s*'([a-z0-9_.-]+)'/g)) assert.ok(m[1] in en, `${m[1]} (${file}) missing`);
+    for (const m of code.matchAll(/\b(?:t\.plural|xp)\(\s*'([a-z0-9_.-]+)'/g)) {
       assert.ok(`${m[1]}_one` in en && `${m[1]}_other` in en, `${m[1]} plural keys (${file}) missing`);
     }
   }

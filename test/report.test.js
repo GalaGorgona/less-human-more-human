@@ -1,0 +1,183 @@
+import { test, after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
+import { startSite, page } from './helpers/site.js';
+import { analyse } from '../src/analyze/analyse.js';
+import { createT } from '../src/i18n/index.js';
+import { buildReportHtml, collectImagePaths, loadImages, FOOTER_TEXT, REPO_URL } from '../src/report/html.js';
+
+const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
+const run = (...args) => new Promise((resolve) => execFile(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'en_US.UTF-8' } }, (err, stdout, stderr) => resolve({ status: err ? err.code : 0, stdout, stderr })));
+
+const MENU = '<ul class="menu"><li><a href="/a">One</a></li><li><a href="/b">Two</a></li><li><a href="/c">Three</a></li></ul>';
+const BAD = page('Bad', `${MENU}<a href="/a"><i></i></a><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><form><input type="text" name="q"><button>Send</button></form>`);
+let site; let out; let data; let html; let htmlEs;
+const dir = (name) => path.join(out, name);
+
+before(async () => {
+  site = await startSite({ '/': BAD, '/a': BAD, '/b': page('B'), '/c': page('C') });
+  out = await mkdtemp(path.join(os.tmpdir(), 'lhmh-report-'));
+  const r = await run(site.base, '--max-pages', '4', '--viewport', 'desktop', '--lang', 'en', '--out', out);
+  assert.ok(r.status === 0, r.stderr);
+  assert.match(r.stdout, /report\.html/);
+  html = await readFile(dir('report.html'), 'utf8');
+  data = JSON.parse(await readFile(dir('raw-results.json'), 'utf8'));
+  const analysis = analyse(data);
+  htmlEs = buildReportHtml(data, analysis, createT('es'), { images: (await loadImages(out, collectImagePaths(analysis))).map });
+  await writeFile(dir('report-es.html'), htmlEs);
+});
+after(() => site?.close());
+
+test('report.html is one file with the required metadata and footer', () => {
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<meta name="generator" content="Less Human, More Human \(Gorgona Studio\)">/);
+  assert.ok(html.includes(`${FOOTER_TEXT}. <a href="${REPO_URL}">`));
+  assert.match(html, /<footer class="pie">/);
+  assert.match(htmlEs, /<html lang="es">/);
+  assert.ok(htmlEs.includes(FOOTER_TEXT), 'footer sentence is not translated');
+});
+
+test('no external dependencies: no linked scripts, styles, images or fonts', () => {
+  for (const doc of [html, htmlEs]) {
+    assert.ok(!/<script[^>]+src=/i.test(doc));
+    assert.ok(!/<link[^>]+rel=["']?(stylesheet|preload|icon)/i.test(doc));
+    assert.ok(!/@import|url\(\s*["']?https?:/i.test(doc));
+    assert.ok(!/<img[^>]+src="https?:/i.test(doc));
+  }
+});
+
+test('the nine sections come in order, each with a heading and a link in the navigation', () => {
+  const ids = ['resumen', 'empezar', 'hallazgos', 'mas-alla', 'manuales', 'matriz', 'no-auditado', 'peso', 'metodologia'];
+  let last = -1;
+  for (const id of ids) {
+    const at = html.indexOf(`<section class="bloque" id="${id}" aria-labelledby="h-${id}">`);
+    assert.ok(at > last, `${id} out of order`);
+    last = at;
+    assert.ok(html.includes(`<h2 id="h-${id}">`), id);
+    assert.ok(html.includes(`<a href="#${id}">`), `nav link ${id}`);
+  }
+  assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1);
+});
+
+test('the limits notice, the matrix with 55 criteria and the "audit incomplete" note are in the report', () => {
+  assert.match(html, /Automatic analysis detects only part of the accessibility problems/);
+  assert.equal((html.match(/<select[^>]+data-criterion="/g) ?? []).length, 55);
+  assert.match(html, /Audit incomplete/);
+  assert.ok(!/(complies with|conforms to|meets WCAG)/i.test(html.replace(/never|not a statement/gi, '')), 'no compliance claim');
+});
+
+test('findings carry what, who, where and how to fix, with a code example when there is one', () => {
+  assert.match(html, /<h3 class="grupo">/);
+  assert.match(html, /<h4 id="f-1-t">/);
+  assert.match(html, /<h5>How to fix it<\/h5>/);
+  assert.match(html, /class="antes-despues"/);
+  assert.match(html, /<details><summary>Examples of affected elements/);
+  assert.match(html, /<strong>/);
+});
+
+test('checkbox state, verdicts and the final mode are wired up', () => {
+  assert.equal((html.match(/<input type="checkbox" data-check="/g) ?? []).length, data ? analyse(data).manual.checks.length : 0);
+  assert.match(html, /id="solo-indicios"/);
+  assert.match(html, /id="exportar"/);
+  assert.match(html, /id="importar"/);
+  assert.match(html, /id="version-final"/);
+  assert.match(html, /try \{/);
+});
+
+test('both reports pass their own audit with axe, in light and dark mode, on desktop and mobile', async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const file of ['report.html', 'report-es.html']) {
+      for (const scheme of ['light', 'dark']) {
+        for (const [width, height] of [[1366, 768], [390, 844]]) {
+          const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme });
+          const p = await context.newPage();
+          const requests = [];
+          p.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) requests.push(r.url()); });
+          await p.goto(`file://${dir(file)}`);
+          const result = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+          assert.deepEqual(result.violations.map((v) => `${v.id}: ${v.nodes[0].target}`), [], `${file} ${scheme} ${width}`);
+          assert.deepEqual(requests, [], 'the report makes no network request');
+          await context.close();
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('in the browser: verdicts update the counts, are saved, exported, imported, and the final mode hides the controls', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ acceptDownloads: true });
+    const p = await context.newPage();
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`file://${dir('report.html')}`);
+    const count = (v) => p.locator(`[data-count="${v}"]`).first().innerText().then(Number);
+    const pending = await count('pending');
+    assert.ok(pending > 0);
+    assert.equal(await p.locator('[data-incomplete]').isVisible(), true);
+
+    await p.selectOption('select[data-criterion="1.4.4"]', 'pass');
+    assert.equal(await count('pass'), 1);
+    assert.equal(await p.locator('[data-chip="1.4.4"]').innerText(), '✓\nMeets');
+    await p.fill('input[data-note="1.4.4"]', 'Checked by hand');
+    await p.locator('input[data-check]').first().check();
+
+    // Saved in this browser: a reload keeps the work.
+    await p.reload();
+    assert.equal(await p.locator('select[data-criterion="1.4.4"]').inputValue(), 'pass');
+    assert.equal(await p.locator('input[data-note="1.4.4"]').inputValue(), 'Checked by hand');
+    assert.equal(await p.locator('input[data-check]').first().isChecked(), true);
+
+    // Export, wipe and import again (another browser).
+    const [download] = await Promise.all([p.waitForEvent('download'), p.click('#exportar')]);
+    const file = path.join(out, 'verdicts.json');
+    await download.saveAs(file);
+    const exported = JSON.parse(await readFile(file, 'utf8'));
+    assert.equal(exported.tool, 'less-human-more-human');
+    assert.equal(exported.verdicts['1.4.4'].verdict, 'pass');
+    const fresh = await (await browser.newContext()).newPage();
+    await fresh.goto(`file://${dir('report.html')}`);
+    assert.equal(await fresh.locator('select[data-criterion="1.4.4"]').inputValue(), 'pending');
+    await fresh.setInputFiles('#importar', file);
+    await fresh.waitForFunction(() => document.querySelector('#io-status').textContent.length > 0);
+    assert.equal(await fresh.locator('select[data-criterion="1.4.4"]').inputValue(), 'pass');
+    await fresh.setInputFiles('#importar', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
+    await fresh.waitForFunction(() => /could not be imported/.test(document.querySelector('#io-status').textContent));
+
+    // Final version: edit controls are hidden, notes stay as text.
+    await p.check('#version-final');
+    assert.equal(await p.locator('select[data-criterion="1.4.4"]').isVisible(), false);
+    assert.equal(await p.locator('[data-note-text="1.4.4"]').innerText(), 'Checked by hand');
+
+    // Filter: only checks with signs.
+    const total = await p.locator('.comprobacion').count();
+    if (!(await p.locator('#solo-indicios').isDisabled())) {
+      await p.check('#solo-indicios');
+      assert.ok((await p.locator('.comprobacion:visible').count()) < total);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('images stay in the folder when they are too big to embed', async () => {
+  const analysis = analyse(data);
+  const paths = collectImagePaths(analysis);
+  const embedded = await loadImages(out, paths);
+  assert.equal(embedded.embedded, true);
+  if (paths.length) assert.ok([...embedded.map.values()].every((v) => v.startsWith('data:')));
+  const tooBig = await loadImages(out, paths, 1);
+  assert.equal(tooBig.embedded, paths.length === 0);
+  if (paths.length) assert.ok([...tooBig.map.values()].every((v) => /^(screenshots|images)\//.test(v)));
+});

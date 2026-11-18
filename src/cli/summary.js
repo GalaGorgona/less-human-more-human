@@ -31,7 +31,7 @@ export function reasonText(reason, t) {
 }
 
 // Rule description in the report language: axe's own translation, else our title, else axe's English.
-function ruleHelp(rule, t) {
+export function ruleHelp(rule, t) {
   const axe = axeHelp(rule, t.lang);
   if (t.lang === 'en' || axe !== rule.help) return axe;
   return explain(rule.id, t)?.title ?? axe;
@@ -100,11 +100,11 @@ function viewportDetail(result, t) {
   return lines;
 }
 
-function titleOf(f, t) {
+export function titleOf(f, t) {
   return explain(f.rule, t)?.title ?? ruleHelp({ id: f.rule, help: f.help }, t);
 }
 
-function scopeText(f, t) {
+export function scopeText(f, t) {
   if (f.scope === 'global') return t('scope.global', { pages: f.pageCount });
   if (f.scope === 'type') return t('scope.type', { type: f.type, pages: f.pageCount });
   if (f.scope === 'repeated') return t('scope.repeated', { pages: f.pageCount });

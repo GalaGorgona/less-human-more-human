@@ -521,6 +521,11 @@ El informe lo presenta como información y con recomendaciones concretas (imáge
 - WCAG 2.2 AA: encabezados correctos, landmarks, enlaces internos a cada sección, detalles desplegables con `<details>`, contraste suficiente, imprimible.
 - Las casillas de comprobación manual pueden guardar su estado en el navegador, envuelto en try/catch.
 - Debe pasar su propia auditoría sin errores.
+- **Capturas:** van incrustadas en base64 mientras sumen unos 5 MB o menos, para que el informe siga siendo un único archivo. Si pasan de ese tamaño, el HTML usa rutas relativas a `screenshots/` e `images/` y el terminal avisa de que hay que conservar esas carpetas junto al informe.
+- **Cabecera:** logotipo de Gorgona Studio pequeño arriba a la derecha (SVG con `currentColor`, en negativo sobre la cabecera). Jerarquía: h1 (web) > h2 (secciones) > h3 (grupos, por ejemplo «Bloqueantes · 4 hallazgos») > h4 (hallazgo o comprobación) > h5 (subapartados). Las cajas llevan `border-radius: 4px` (token `--radio-caja`). Los textos largos destacan con negrita las partes clave (marcador `**` en los archivos de idioma).
+- **Comprobaciones:** las pruebas de las comprobaciones asistidas van dentro de cada comprobación (con sus capturas), y al principio hay un filtro «Ver solo las que tienen indicios».
+- **Matriz:** además de exportar los veredictos a JSON se pueden importar (para no perder el trabajo al cambiar de navegador o repetir el análisis). Los recuentos son cajas independientes y el aviso «Auditoría incompleta» desaparece cuando no queda ningún criterio pendiente.
+- **Más allá de WCAG:** incluye los overlays y barras de accesibilidad detectados (apartado 7.8) y el resumen del banner de cookies.
 - Pie de página en todos los informes: "Generated with Less Human, More Human, an open-source tool by Gala Hidalgo, Gorgona Studio", con enlace al repositorio. También en la versión impresa.
 - Metadatos del HTML: `<meta name="generator" content="Less Human, More Human (Gorgona Studio)">`.
 

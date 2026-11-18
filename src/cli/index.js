@@ -7,7 +7,8 @@ import { analyse } from '../analyze/analyse.js';
 import { normalizeUrl, sameSite } from '../sample/urls.js';
 import { LANGS, createT, detectLang } from '../i18n/index.js';
 import { buildReportJson } from '../report/json.js';
-import { formatPlan, formatSummary, progressLine } from './summary.js';
+import { buildReportHtml, collectImagePaths, loadImages } from '../report/html.js';
+import { formatBytes, formatPlan, formatSummary, progressLine } from './summary.js';
 
 function fail(t, message) {
   console.error(`${t('cli.error', { message })}\n${t('cli.usage')}`);
@@ -119,11 +120,17 @@ export async function run(argv) {
   const report = JSON.stringify(buildReportJson(data, analysis, t), null, 2);
   await writeFile(reportFile, report);
   await writeFile(findingsFile, report);
+  // report.html: a single file. Images go inside it as long as they are small enough; if not, it points to the folder.
+  const images = await loadImages(outDir, collectImagePaths(analysis));
+  const htmlFile = path.join(outDir, 'report.html');
+  await writeFile(htmlFile, buildReportHtml(data, analysis, t, { images: images.map }));
 
   console.log(formatSummary(data, analysis, t));
   console.log(`\n${t('cli.raw_saved', { file: rawFile })}`);
   console.log(t('cli.findings_saved', { file: findingsFile }));
   console.log(t('cli.report_saved', { file: reportFile }));
+  console.log(t('cli.html_saved', { file: htmlFile }));
+  if (!images.embedded) console.log(t('cli.html_images_folder', { size: formatBytes(images.bytes, t) }));
   console.log(t('cli.lists_saved', { file: listsFile }));
   const analysed = data.pages.filter((p) => !p.skipped);
   const allFailed = analysed.length === 0 || analysed.every((p) => p.results.every((r) => r.error));
