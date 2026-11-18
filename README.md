@@ -24,7 +24,7 @@ npx playwright install chromium   # one-off download, about 100 MB
 node bin/cli.js https://example.com --page [--out ./lhmh-report] [--viewport mobile|desktop|both]
 ```
 
-Runs axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) in Chromium at 390×844 (mobile, touch) and 1366×768 (desktop), and saves `raw-results.json`. Without `--page` it exits with an error: analysing the whole website is not built yet. Tests: `npm test`.
+Runs axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) in Chromium at 390×844 (mobile, touch) and 1366×768 (desktop), prints a summary in the terminal (failed rules per viewport, sorted by impact, with the number of affected elements), and saves the full data in `raw-results.json`. The summary is not a compliance result: automatic analysis only detects part of the problems. Without `--page` it exits with an error: analysing the whole website is not built yet. Tests: `npm test`.
 
 ## Planned usage
 

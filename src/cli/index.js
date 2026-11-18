@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { scanPageRaw } from '../scan/scanPage.js';
 import { viewportNames } from '../scan/viewports.js';
+import { formatSummary } from './summary.js';
 
 const USAGE = `Usage: less-human-more-human <url> --page [--out <folder>] [--viewport mobile|desktop|both]`;
 
@@ -55,10 +56,7 @@ export async function run(argv) {
   const file = path.join(outDir, 'raw-results.json');
   await writeFile(file, JSON.stringify(data, null, 2));
 
-  for (const r of data.results) {
-    if (r.error) console.log(`  ${r.viewport}: could not be analysed. ${r.error}`);
-    else console.log(`  ${r.viewport}: ${r.violations.length} rules failed, ${r.incomplete.length} need review`);
-  }
-  console.log(`Raw results saved to ${file}`);
+  console.log(formatSummary(data));
+  console.log(`\nRaw results saved to ${file}`);
   return data.results.every((r) => r.error) ? 1 : 0;
 }
