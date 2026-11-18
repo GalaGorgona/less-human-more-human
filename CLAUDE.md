@@ -104,6 +104,15 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
   6. Escribir `report.html` y `report.json`.
 - **Estructura de carpetas sugerida:** `src/cli`, `src/scan`, `src/analyze` (agrupación y prioridad), `src/manual` (comprobaciones manuales), `src/report` (plantillas), `test/`.
 
+### Viewports del análisis
+
+| Viewport | Tamaño | Emulación |
+|---|---|---|
+| `mobile` | 390×844 px | `isMobile` y `hasTouch` activados, y user-agent de Chrome en Android construido con la versión real de Chromium, para que las webs sirvan su versión móvil |
+| `desktop` | 1366×768 px | Sin emulación táctil |
+
+Cada página se analiza con cada viewport pedido. No se usa un user-agent con una versión inventada: algunos servidores (por ejemplo w3.org) devuelven 403.
+
 ### 5.1 Selección de la muestra
 
 Basada en la metodología WCAG-EM del W3C. Analizar las 20 primeras URLs del sitemap no es representativo: suelen ser páginas del mismo tipo. La muestra se construye así, hasta llegar a `--max-pages`:

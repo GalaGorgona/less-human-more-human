@@ -1,6 +1,6 @@
 # Less Human, More Human
 
-> Status: in development. This version does not audit anything yet.
+> Status: in development. Only the single-page mode (`--page`) works so far, and it saves raw axe-core results. There is no report yet.
 
 Accessibility audits that leave the repetitive checks to the machine and the judgement to people.
 
@@ -15,6 +15,16 @@ Automated tools only catch part of the accessibility problems on a website. The 
 - Covers all 55 WCAG 2.2 A and AA success criteria, with a verdict per criterion that the auditor completes in the report.
 
 Everything runs locally. No data is sent to any server or AI service.
+
+## Current usage (phase 1)
+
+```
+npm install
+npx playwright install chromium   # one-off download, about 100 MB
+node bin/cli.js https://example.com --page [--out ./lhmh-report] [--viewport mobile|desktop|both]
+```
+
+Runs axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) in Chromium at 390×844 (mobile, touch) and 1366×768 (desktop), and saves `raw-results.json`. Without `--page` it exits with an error: analysing the whole website is not built yet. Tests: `npm test`.
 
 ## Planned usage
 

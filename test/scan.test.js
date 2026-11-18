@@ -1,0 +1,64 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
+const BAD_HTML = `<!doctype html><title>Test</title>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+<input type="text"><button></button>
+<p style="color:#bbb;background:#fff">Low contrast text</p>`;
+
+let server, base;
+before(async () => {
+  server = http.createServer((req, res) => {
+    if (req.url === '/bad') { res.setHeader('content-type', 'text/html'); return res.end(BAD_HTML); }
+    res.statusCode = 404; res.end('nope');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => server.close());
+
+// Async on purpose: the test server lives in this process and must keep answering.
+const cli = (...args) =>
+  new Promise((resolve) =>
+    execFile(process.execPath, [CLI, ...args], { encoding: 'utf8' }, (err, stdout, stderr) =>
+      resolve({ status: err ? err.code : 0, stdout, stderr })));
+
+test('finds known errors in both viewports and saves raw JSON', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'lhmh-'));
+  const r = await cli(`${base}/bad`, '--page', '--out', out);
+  assert.equal(r.status, 0, r.stderr);
+  const data = JSON.parse(await readFile(path.join(out, 'raw-results.json'), 'utf8'));
+  assert.deepEqual(data.results.map((x) => x.viewport), ['mobile', 'desktop']);
+  for (const res of data.results) {
+    const ids = res.violations.map((v) => v.id);
+    for (const id of ['image-alt', 'label', 'button-name', 'html-has-lang', 'color-contrast']) {
+      assert.ok(ids.includes(id), `${res.viewport} should report ${id}, got ${ids}`);
+    }
+  }
+  assert.equal(data.results[0].size.width, 390);
+  assert.equal(data.results[1].size.width, 1366);
+});
+
+test('a 404 is recorded and the exit code is 1', async () => {
+  const r = await cli(`${base}/missing`, '--page', '--out', os.tmpdir() + '/lhmh-404');
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /HTTP 404/);
+});
+
+test('without --page it explains and exits with an error', async () => {
+  const r = await cli(`${base}/bad`);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /next phase/);
+});
+
+test('invalid URL and invalid viewport are rejected', async () => {
+  assert.equal((await cli('not a url', '--page')).status, 2);
+  assert.equal((await cli(`${base}/bad`, '--page', '--viewport', 'tablet')).status, 2);
+});
