@@ -12,6 +12,8 @@ import { hasContactWay, findStatement } from '../src/scan/external.js';
 import { buildMatrix } from '../src/analyze/matrix.js';
 import { CRITERIA } from '../src/wcag/criteria.js';
 import { externalSummary } from '../src/analyze/external.js';
+import { beyondWcag } from '../src/analyze/beyond.js';
+import { buildManual } from '../src/manual/generate.js';
 import { weightSummary } from '../src/analyze/weight.js';
 
 const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
@@ -139,6 +141,46 @@ test('third parties and documents are grouped and the invisible ones come last',
   assert.deepEqual(s.documents[0].foundOn.sort(), ['https://e.com/', 'https://e.com/sitemap.xml']);
 });
 
+test('oversized images are judged per viewport with its own pixel density', () => {
+  const img = (oversized) => ({ url: 'u', bytes: 200000, contentType: 'image/webp', naturalWidth: 1200, shownWidth: 400, legacyFormat: false, oversized });
+  const result = (viewport, oversized) => ({ viewport, weight: { totalBytes: 1, requests: 1, byType: {}, thirdParty: [], thirdPartyBytes: 0, heaviest: [], images: [img(oversized)] } });
+  const page = (results) => ({ pages: [{ url: 'https://e.com/', results }] });
+  // 1200 px is too much for 400 px at density 1 (desktop) but right for density 3 (mobile): no warning
+  assert.equal(weightSummary(page([result('desktop', true), result('mobile', false)])).recommendations.oversizedImages.count, 0);
+  assert.equal(weightSummary(page([result('desktop', true), result('mobile', true)])).recommendations.oversizedImages.count, 1);
+  const r = summariseRequests([{ url: 'https://e.com/i.jpg', type: 'image', bytes: 200 * 1024, contentType: 'image/webp' }], [{ url: 'https://e.com/i.jpg', naturalWidth: 1200, shownWidth: 400, dpr: 3, hidden: false }], 'https://e.com/');
+  assert.equal(r.images[0].oversized, false);
+});
+
+test('old image formats are only reported over 100 KB', () => {
+  const at = (kb) => summariseRequests([{ url: 'https://e.com/i.png', type: 'image', bytes: kb * 1024, contentType: 'image/png' }], [{ url: 'https://e.com/i.png', naturalWidth: 100, shownWidth: 100, dpr: 1, hidden: false }], 'https://e.com/').images[0].legacyFormat;
+  assert.deepEqual([at(60), at(99), at(101)], [false, false, true]);
+});
+
+test('accessibility overlays and toolbar plugins are detected and kept apart from the rest', () => {
+  const page = (url, frames, scripts, toolbars = []) => ({ url, results: [{ external: { frames, scripts, documents: [], statementLinks: [], toolbars } }] });
+  const data = { pages: [
+    page('https://e.com/', [], ['https://cdn.userway.org/widget.js']),
+    page('https://e.com/b', [], ['https://acsbapp.com/apps/app/dist/js/app.js'], ['#pojo-a11y-toolbar']),
+    page('https://e.com/c', [], ['https://e.com/own.js']),
+  ] };
+  const { overlays } = beyondWcag(data);
+  assert.deepEqual(overlays.map((o) => [o.name, o.kind, o.pageCount]), [['accessiBe', 'overlay', 1], ['UserWay', 'overlay', 1], ['toolbar', 'toolbar', 1]]);
+  assert.equal(overlays.find((o) => o.kind === 'toolbar').detail, '#pojo-a11y-toolbar');
+  assert.deepEqual(beyondWcag({ pages: [page('https://e.com/', [], [])] }).overlays, []);
+});
+
+test('3.1.2 is never "not applicable" and 2.5.7 also depends on carousels and maps', () => {
+  const noCompon = { generated: [{ id: 'language-parts', group: 'exists', wcag: ['3.1.2'] }], checks: [{ id: 'language-parts' }] };
+  assert.equal(buildMatrix({ findings: [], manual: noCompon }).criteria.find((c) => c.id === '3.1.2').verdict, 'pending');
+  const none = { generated: [], checks: [] };
+  assert.equal(buildMatrix({ findings: [], manual: none }).criteria.find((c) => c.id === '2.5.7').verdict, 'na');
+  for (const withComponent of ['carousel', 'embed-focus', 'date-range']) {
+    const m = { generated: [{ id: withComponent, group: 'component', wcag: ['2.5.7'] }], checks: [{ id: withComponent }] };
+    assert.equal(buildMatrix({ findings: [], manual: m }).criteria.find((c) => c.id === '2.5.7').verdict, 'pending', withComponent);
+  }
+});
+
 let site;
 let other;
 const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(120 * 1024)]);
@@ -171,6 +213,7 @@ test('a real run measures weight, finds third parties, documents and the stateme
   assert.equal(rep.external.statement.contact, true);
   assert.equal(rep.depth, 'quick');
   assert.ok(!('generated' in rep.manual));
+  assert.deepEqual(rep.beyond.overlays, []);
   assert.match(r.stdout, /Third-party content found: .*localhost/);
   assert.match(r.stdout, /Accessibility statement: found at .*\/accessibility\./);
   assert.match(r.stdout, /Page weight \(information only, not a grade\)/);

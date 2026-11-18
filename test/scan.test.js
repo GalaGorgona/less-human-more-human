@@ -75,7 +75,7 @@ test('saves findings.json with the findings of both viewports merged', async () 
   assert.match(r.stdout, /Findings by impact level \(2 in total\)/);
   assert.match(r.stdout, /Where to start/);
   assert.match(r.stdout, /Manual checks: \d+ \(about/);
-  assert.match(r.stdout, /Check if it exists: 6/);
+  assert.match(r.stdout, /Check if it exists: 7/);
   const { findings, summary, startHere, manual, components } = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
   const byRule = Object.fromEntries(findings.map((f) => [f.rule, f]));
   assert.deepEqual(byRule['button-name'].viewports, ['mobile']);

@@ -226,6 +226,7 @@ export function detectionLines(analysis, t) {
     lines.push(t('cli.statement_found', { url: statement.url }));
     lines.push(t(`cli.statement_contact_${statement.contact === true ? 'yes' : statement.contact === false ? 'no' : 'unknown'}`));
   }
+  if (analysis.beyond.overlays.length) lines.push('', t('cli.beyond_overlay', { names: analysis.beyond.overlays.map((o) => (o.kind === 'toolbar' ? `${t('external.kind.overlay')}: ${o.detail}` : o.name)).join(', ') }));
   const { weight } = analysis;
   if (Object.keys(weight.summary).length) {
     lines.push('', t('cli.weight_header'));

@@ -6,7 +6,7 @@ export const WEIGHT_TYPES = ['images', 'scripts', 'fonts', 'css', 'other'];
 const TOP = 5;
 const MAX_IMAGES = 12;
 export const LEGACY_IMAGE = /^image\/(jpeg|jpg|png|gif|bmp)/i;
-export const LEGACY_MIN_BYTES = 30 * 1024; // below this, a modern format barely matters
+export const LEGACY_MIN_BYTES = 100 * 1024; // below this, a modern format barely matters
 export const OVERSIZED_RATIO = 1.5; // image wider than what is shown (times the screen density)
 export const OVERSIZED_MIN_BYTES = 50 * 1024;
 

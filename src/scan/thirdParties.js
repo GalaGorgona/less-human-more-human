@@ -1,6 +1,6 @@
 // Third-party providers we recognise (CLAUDE.md, 7.10). Editable: add a provider by adding a line.
 // hosts: the provider's domains (a host matches itself and its subdomains). path: optional, for shared domains such as google.com/maps.
-// kind: booking | payment | chat | map | reviews | video | social | consent | analytics.
+// kind: booking | payment | chat | map | reviews | video | social | overlay | consent | analytics.
 const p = (name, kind, hosts, path) => ({ name, kind, hosts, ...(path && { path }) });
 
 export const PROVIDERS = [
@@ -53,6 +53,11 @@ export const PROVIDERS = [
   p('Instagram', 'social', ['instagram.com']),
   p('X (Twitter)', 'social', ['twitter.com', 'x.com']),
   p('LinkedIn', 'social', ['linkedin.com']),
+  // Accessibility overlays: they do not replace fixing the page and can interfere with screen readers
+  p('UserWay', 'overlay', ['userway.org']),
+  p('accessiBe', 'overlay', ['accessibe.com', 'acsbapp.com', 'acsbap.com']),
+  p('AudioEye', 'overlay', ['audioeye.com']),
+  p('EqualWeb', 'overlay', ['equalweb.com', 'nagich.co.il', 'nagich.com']),
   // Cookie consent and analytics (not part of the visible experience, but they run on the page)
   p('Cookiebot', 'consent', ['cookiebot.com']),
   p('OneTrust', 'consent', ['onetrust.com', 'cookielaw.org']),
@@ -63,7 +68,7 @@ export const PROVIDERS = [
 ];
 
 // Kinds that are part of what a person sees and uses; the rest only run in the background.
-export const VISIBLE_KINDS = ['booking', 'payment', 'chat', 'map', 'reviews', 'video', 'social'];
+export const VISIBLE_KINDS = ['booking', 'payment', 'chat', 'map', 'reviews', 'video', 'social', 'overlay'];
 
 const hostMatches = (host, domain) => host === domain || host.endsWith(`.${domain}`);
 

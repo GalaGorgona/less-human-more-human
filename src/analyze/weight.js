@@ -8,6 +8,7 @@ export function weightSummary(data) {
   const pages = [];
   const legacy = new Map();
   const oversized = new Map();
+  const shown = new Map(); // image url -> viewports where it is shown, and where it is oversized there
   const heavy = new Map();
   const byViewport = {};
   const thirdPartyTotals = new Map();
@@ -21,7 +22,11 @@ export function weightSummary(data) {
       (byViewport[r.viewport] ??= []).push({ url: page.url, bytes: w.totalBytes });
       for (const img of images) {
         if (img.legacyFormat && !legacy.has(img.url)) legacy.set(img.url, { url: img.url, bytes: img.bytes, contentType: img.contentType, page: page.url });
-        if (img.oversized && !oversized.has(img.url)) oversized.set(img.url, { url: img.url, bytes: img.bytes, naturalWidth: img.naturalWidth, shownWidth: img.shownWidth, page: page.url });
+        // Oversized only if it is so in every viewport where it is shown (each compared with its own pixel density).
+        const seen = shown.get(img.url) ?? { views: new Set(), over: new Set(), info: null };
+        seen.views.add(r.viewport);
+        if (img.oversized) { seen.over.add(r.viewport); seen.info ??= { url: img.url, bytes: img.bytes, naturalWidth: img.naturalWidth, shownWidth: img.shownWidth, page: page.url }; }
+        shown.set(img.url, seen);
       }
       for (const t of w.thirdParty) {
         const total = thirdPartyTotals.get(t.domain) ?? { domain: t.domain, bytes: 0, requests: 0, pages: new Set() };
@@ -38,6 +43,8 @@ export function weightSummary(data) {
       }
     }
   }
+
+  for (const s of shown.values()) if (s.over.size && s.over.size === s.views.size) oversized.set(s.info.url, s.info);
 
   const summary = {};
   for (const [viewport, list] of Object.entries(byViewport)) {

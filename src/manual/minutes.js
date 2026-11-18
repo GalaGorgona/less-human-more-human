@@ -55,7 +55,7 @@ export const MINUTES = {
   'embed-focus': { minutes: 5 },
   'cookie-banner': { minutes: 2 },
   'third-party-keyboard': { minutes: 10 },
-  'language-parts': { minutes: 6 },
+  'language-parts': { minutes: 2 },
   'login-captcha': { minutes: 6 },
   'animations': { minutes: 5 },
   // Checks to run only if the thing exists (1-2 minutes each)
@@ -68,7 +68,7 @@ export const MINUTES = {
   'review': { minutes: 3 },
 };
 // When the signal is there, the full check replaces the quick one.
-export const MINUTES_IF_PRESENT = { 'time-limit': { minutes: 6 }, 'process-review': { minutes: 12 }, 'cookie-banner': { minutes: 6 } };
+export const MINUTES_IF_PRESENT = { 'time-limit': { minutes: 6 }, 'process-review': { minutes: 12 }, 'cookie-banner': { minutes: 6 }, 'language-parts': { minutes: 6 } };
 
 // Checks that the tool helps with (CLAUDE.md, 8.3): the mechanical part is done, so the person only needs to judge.
 // These minutes replace the ones above when the assisted check ran.

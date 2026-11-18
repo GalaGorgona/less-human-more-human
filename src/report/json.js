@@ -25,6 +25,7 @@ export function buildReportJson(data, analysis, t) {
     matrix: analysis.matrix,
     external: analysis.external,
     weight: analysis.weight,
+    beyond: analysis.beyond,
     components: analysis.components.byPage,
     cookieBanner: analysis.cookieBanner,
   };

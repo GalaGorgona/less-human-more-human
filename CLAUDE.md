@@ -111,7 +111,7 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
 
 | Viewport | Tamaño | Emulación |
 |---|---|---|
-| `mobile` | 390×844 px | `isMobile` y `hasTouch` activados, y user-agent de Chrome en Android construido con la versión real de Chromium, para que las webs sirvan su versión móvil |
+| `mobile` | 390×844 px, factor de píxeles 3 | `isMobile` y `hasTouch` activados, y user-agent de Chrome en Android construido con la versión real de Chromium, para que las webs sirvan su versión móvil |
 | `desktop` | 1366×768 px | Sin emulación táctil |
 
 Cada página se analiza con cada viewport pedido. No se usa un user-agent con una versión inventada: algunos servidores (por ejemplo w3.org) devuelven 403.
@@ -339,6 +339,7 @@ No son incumplimientos normativos y el informe los presenta como recomendaciones
 - **Banner de cookies:** si bloquea el contenido, si atrapa el foco o si se puede cerrar con teclado.
 - **Movimiento:** si la web respeta `prefers-reduced-motion`.
 - **Modo de alto contraste:** si la web sigue siendo usable con los colores forzados del sistema (modo de contraste de Windows); que no desaparezcan iconos, bordes de campos ni el foco.
+- **Overlays y barras de accesibilidad:** la herramienta detecta overlays (UserWay, accessiBe, AudioEye, EqualWeb) por sus scripts y plugins de tipo "accessibility toolbar" por sus elementos. Los señala aquí con un texto neutro: no sustituyen las correcciones en la página y algunos pueden interferir con los lectores de pantalla o con los ajustes que la persona ya usa; hay que comprobar la página sin ellos y con un lector de pantalla. No es un incumplimiento. Está en el JSON (`beyond.overlays`).
 - **Meta viewport ausente (idea para después de la v0.1):** si una página no tiene `<meta name="viewport">`, el móvil la muestra como un escritorio reducido (ancho de layout de 980 px), lo que afecta al reflujo y al zoom en móvil. La herramienta debería detectarlo y señalarlo como recomendación. Comprobado en la fase 1: sin ese meta, una página con `@media (max-width:600px)` no aplica sus reglas móviles en el viewport móvil.
 
 ### 7.9 Resto de criterios A y AA
@@ -423,11 +424,11 @@ La herramienta genera una lista con casillas. Unas se incluyen siempre y otras s
 |---|---|
 | Formulario | Enviarlo vacío y con datos erróneos: los errores se entienden, se anuncian, están junto al campo y dicen cómo corregirlo. El foco va al primer error o a un resumen. |
 | Modal o diálogo | Al abrir, el foco entra en el modal; no se puede tabular por detrás; Escape lo cierra; el foco vuelve al botón que lo abrió. |
-| Carrusel o slider | Se puede pausar; las flechas tienen nombre; funciona con teclado. |
+| Carrusel o slider | Se puede pausar; las flechas tienen nombre; funciona con teclado; si se mueve arrastrando, hay otra forma de moverlo (criterio 2.5.7). |
 | Vídeo | Tiene subtítulos; no se reproduce solo con sonido; tiene controles accesibles. |
 | Audio automático | Se puede parar en los primeros segundos. |
 | Selector de fechas o rango | Se puede usar con teclado y existe alternativa sin arrastrar. |
-| Mapa o iframe de terceros | No atrapa el foco; tiene título; hay una alternativa en texto (dirección). |
+| Mapa o iframe de terceros | No atrapa el foco; tiene título; hay una alternativa en texto (dirección); si el mapa se mueve arrastrando, hay botones para moverlo y hacer zoom (criterio 2.5.7). |
 | Banner de cookies | Se puede aceptar y rechazar con teclado; no tapa el foco; no impide leer la página con lector de pantalla. |
 | Tiempo límite (sesión de reserva o pago) | Avisa antes de caducar y permite ampliar el tiempo. |
 | Proceso de reserva, compra o pago | Antes de confirmar se puede revisar, corregir y cancelar. Los datos ya introducidos no se piden otra vez. |
@@ -444,7 +445,7 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 - **Banner de cookies:** de las plataformas más comunes, o propio, por señales genéricas: un elemento fijo, pegajoso o encima del contenido (o un diálogo) con texto sobre cookies, consentimiento o privacidad y botones de aceptar, rechazar o configurar, con los patrones de texto en español, inglés, catalán e italiano. De cada banner se registra si tapa contenido (el 25% de la pantalla o más), si es lo primero en el orden de tabulación y si se puede cerrar con teclado (se prueba pulsando Tab hasta él y Intro en un botón de aceptar o rechazar). Si no se encuentra ninguno, el terminal y el JSON (`cookieBanner.found: false`) avisan de que no se encontró o no se pudo reconocer, y la comprobación pasa a "Comprueba si existe".
 - **Pago:** iframes y scripts de Stripe, PayPal, Redsys y similares, y campos `autocomplete="cc-*"`.
 - **Animaciones:** se buscan `@keyframes`, animaciones en marcha y reglas `prefers-reduced-motion`. Las hojas de estilo de otros dominios no se pueden leer, y el informe avisa de que esa comprobación puede estar incompleta.
-- **Otro idioma:** la comprobación sale siempre en webs multilingües o con selector de idioma, no por la presencia de atributos `lang`.
+- **Otro idioma:** la comprobación completa sale en webs multilingües o con selector de idioma, no por la presencia de atributos `lang`. Sin esa señal pasa a "Comprueba si existe", porque el contenido mezclado sin selector es habitual: por eso el criterio 3.1.2 nunca sale como "No aplica", siempre "Pendiente".
 - **Atajos de una tecla:** no se detectan (`accesskey` no es lo que pide el criterio 2.1.4). Van siempre a "Comprueba si existe".
 - **Tiempo límite y proceso de reserva, compra o pago:** se detectan por señales poco fiables (texto de sesión que caduca, `meta refresh`, páginas de `--critical`, pagos). Con señal, la comprobación entra completa; sin señal, va a "Comprueba si existe".
 
@@ -480,7 +481,7 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 
 ## 9. Peso de página
 
-(La v0.1 lo mide con los eventos de red de Chromium: peso transferido por petición, sin contar la caché. Las recomendaciones salen de umbrales fijos en `src/scan/weight.js`: imágenes JPEG, PNG o GIF de más de 30 KB; imágenes con más de 1,5 veces los píxeles con que se muestran y más de 50 KB; scripts de un mismo tercero de más de 200 KB en una página.)
+(La v0.1 lo mide con los eventos de red de Chromium: peso transferido por petición, sin contar la caché. Las recomendaciones salen de umbrales fijos en `src/scan/weight.js`: imágenes JPEG, PNG o GIF de más de 100 KB; imágenes con más de 1,5 veces los píxeles con que se muestran (tamaño mostrado × factor de píxeles de ese viewport) y más de 50 KB, y solo si lo están en todos los viewports donde se muestran; scripts de un mismo tercero de más de 200 KB en una página.)
 
 Se registra por página y viewport:
 - Peso total transferido.

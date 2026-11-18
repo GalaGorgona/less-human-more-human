@@ -23,7 +23,10 @@ export function probeExternal(patterns) {
   const statementLinks = links.map((a) => ({ href: a.getAttribute('href') || '', url: abs(a.getAttribute('href')), text: (a.textContent || a.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 100) }))
     .filter((l) => l.url && /^https?:/.test(l.url) && !l.href.startsWith('#') && (statement.test(l.text) || statement.test(new URL(l.url).pathname)) && !toolbar.test(l.text))
     .map(({ url, text }) => ({ url, text }));
-  return { frames, scripts, documents, statementLinks };
+  // Accessibility toolbar plugins have no known domain: look for their elements.
+  const toolbarSelector = '[id*="a11y-toolbar" i], [class*="a11y-toolbar" i], [id*="accessibility-toolbar" i], [class*="accessibility-toolbar" i], [id*="accessibility-widget" i], [class*="accessibility-widget" i], [id*="accessibility-menu" i], [class*="accessibility-menu" i]';
+  const toolbars = [...document.querySelectorAll(toolbarSelector)].slice(0, 3).map((e) => (e.id ? `#${e.id}` : `.${[...e.classList][0]}`));
+  return { frames, scripts, documents, statementLinks, toolbars };
 }
 
 export const externalPatterns = { document: DOCUMENT_PATTERN, statement: STATEMENT_PATTERN, toolbar: TOOLBAR_PATTERN };

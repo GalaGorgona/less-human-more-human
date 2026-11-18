@@ -74,7 +74,7 @@ test('without any component: the fixed checks, and the quick "check if it exists
   const m = buildManual(data([pg('/', 'home', ['home', 'entered']), pg('/a', 'single', [])]));
   const fixed = CHECKS.filter((c) => c.when === 'always');
   assert.equal(m.checks.filter((c) => ['keyboard', 'zoom', 'content', 'screenreader', 'mobile', 'display', 'consistency', 'more'].includes(c.group)).length, fixed.length);
-  assert.deepEqual(m.checks.filter((c) => c.group === 'exists').map((c) => c.id).sort(), ['cookie-banner', 'live-captions', 'motion-actuation', 'process-review', 'shortcuts', 'time-limit']);
+  assert.deepEqual(m.checks.filter((c) => c.group === 'exists').map((c) => c.id).sort(), ['cookie-banner', 'language-parts', 'live-captions', 'motion-actuation', 'process-review', 'shortcuts', 'time-limit']);
   assert.equal(m.checks.filter((c) => c.group === 'component').length, 0);
   assert.deepEqual(by(m, 'time-limit').reason, { code: 'exists' });
   assert.equal(m.totalMinutes, m.checks.reduce((n, c) => n + c.minutes, 0));
@@ -125,7 +125,7 @@ test('other languages: multilingual sites or a language selector, not just a lan
   const none = buildManual(data([pg('/', 'home', ['home'])]));
   const langs = buildManual(data([pg('/', 'home', ['home'])], { languages: ['en'] }));
   const selector = buildManual(data([pg('/', 'home', ['home'], { 'language-switcher': { count: 1 } })]));
-  assert.equal(by(none, 'language-parts'), undefined);
+  assert.equal(by(none, 'language-parts').group, 'exists'); // mixed content is common without a selector
   assert.deepEqual(by(langs, 'language-parts').reason, { code: 'multilingual' });
   assert.ok(by(selector, 'language-parts'));
 });

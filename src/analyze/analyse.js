@@ -4,6 +4,7 @@ import { compareForReport, startHere } from './priority.js';
 import { LEVELS } from './impact.js';
 import { externalSummary } from './external.js';
 import { weightSummary } from './weight.js';
+import { beyondWcag } from './beyond.js';
 import { buildMatrix } from './matrix.js';
 import { buildManual, componentsSummary, cookieBannerSummary } from '../manual/generate.js';
 
@@ -24,6 +25,7 @@ export function analyse(data) {
     manual,
     matrix: buildMatrix({ findings, manual }),
     external: externalSummary(data),
+    beyond: beyondWcag(data),
     weight: weightSummary(data),
     cookieBanner: cookieBannerSummary(data),
     summary: { pagesAnalysed: data.pages.filter((p) => !p.skipped && p.results.some((r) => !r.error)).length, findings: findings.length, byLevel, byScope },
