@@ -125,3 +125,11 @@ test('flat URLs: almost everything is a single page, so one of them is picked', 
   assert.equal(templates.length, 1);
   assert.equal(templates[0].reasons.find((r) => r.code === 'template').detail, 'single');
 });
+
+test('time left is recalculated from the pages already done', async () => {
+  const { remainingSeconds, estimateSeconds } = await import('../src/scan/scanSite.js');
+  assert.equal(remainingSeconds(10, 1, 10), null, 'too early to tell');
+  assert.equal(remainingSeconds(20, 4, 10), 30);
+  assert.equal(remainingSeconds(60, 10, 10), null, 'nothing left');
+  assert.equal(estimateSeconds(20, 2), 120);
+});

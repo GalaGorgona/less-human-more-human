@@ -6,7 +6,7 @@ import { viewportNames } from '../scan/viewports.js';
 import { normalizeFindings } from '../analyze/normalize.js';
 import { normalizeUrl, sameSite } from '../sample/urls.js';
 import { LANGS, createT, detectLang } from '../i18n/index.js';
-import { formatPlan, formatSummary } from './summary.js';
+import { formatPlan, formatSummary, progressLine } from './summary.js';
 
 function fail(t, message) {
   console.error(`${t('cli.error', { message })}\n${t('cli.usage')}`);
@@ -93,8 +93,8 @@ export async function run(argv) {
     urlsList,
     respectRobots: values['respect-robots'],
     onPlan: (sample) => console.log(formatPlan(sample, viewports, t) + '\n'),
-    onPageDone: (done, total, page) => {
-      if (total > 1) console.log(t('cli.progress', { done, total, url: page.url }));
+    onPageDone: (done, total, page, info) => {
+      if (total > 1) console.log(progressLine(done, total, page, info, t));
     },
   });
   const findings = normalizeFindings(data);

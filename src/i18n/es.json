@@ -111,5 +111,10 @@
   "cli.page_findings_one": "1 hallazgo ({breakdown})",
   "cli.page_findings_other": "{total} hallazgos ({breakdown})",
   "cli.findings_summary_one": "Hallazgos: 1 ({breakdown})",
-  "cli.findings_summary_other": "Hallazgos: {total} ({breakdown})"
+  "cli.findings_summary_other": "Hallazgos: {total} ({breakdown})",
+  "cli.progress_left": "(quedan unos {time})",
+  "cli.duration_min": "{m} min {s} s",
+  "cli.duration_s": "{s} s",
+  "cli.time_summary": "Tiempo real: {actual} (primera estimación: {estimated}).",
+  "warn.no-menu-links": "No se han encontrado enlaces utilizables en la cabecera, el nav o el pie (la web puede no tener elemento nav), así que se han usado los enlaces de toda la página de inicio."
 }

@@ -74,9 +74,9 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
 
 **Solo esa página, con `--page`.** Analiza únicamente la URL introducida, sin buscar el sitemap. Sirve para revisar una página concreta o para comprobar una corrección. En este modo el informe no muestra la detección de plantilla.
 
-**Si no hay sitemap.** Analiza la URL introducida y las páginas enlazadas desde el menú principal y el pie de página de esa misma URL (sin seguir rastreando más allá), hasta `--max-pages`. El informe avisa de que no encontró sitemap y de cómo se eligieron las páginas.
+**Si no hay sitemap.** Analiza la URL introducida y las páginas enlazadas desde el menú principal y el pie de página de esa misma URL (sin seguir rastreando más allá), hasta `--max-pages`. El informe avisa de que no encontró sitemap y de cómo se eligieron las páginas. Si en el menú y el pie no hay enlaces utilizables (por ejemplo, porque la web no tiene un elemento `nav`), usa los enlaces del mismo dominio de toda la página de inicio, con el mismo límite, y lo avisa. **La falta de un elemento `nav` (o de enlaces de navegación en un landmark) debe salir como hallazgo en el informe** (se implementa en la fase de hallazgos propios o en la del informe).
 
-**Antes de empezar,** la herramienta muestra en el terminal cuántas páginas va a analizar y el tiempo aproximado, y lista las páginas al terminar.
+**Antes de empezar,** la herramienta muestra en el terminal cuántas páginas va a analizar y el tiempo aproximado, y lo recalcula con lo que tardan las primeras páginas de verdad. Al terminar lista las páginas con el motivo de cada una, y el tiempo real frente al estimado.
 
 | Opción | Qué hace | Por defecto |
 |---|---|---|

@@ -13,8 +13,18 @@ const SECONDS_PER_PAGE_VIEWPORT = 6;
 export const MANY_URLS = 50;
 const NOT_FOUND_PATH = '/lhmh-no-existe-4f2a9c';
 
+export function estimateSeconds(pages, viewports) {
+  return (pages * viewports * SECONDS_PER_PAGE_VIEWPORT) / CONCURRENCY;
+}
+
 export function estimateMinutes(pages, viewports) {
-  return Math.max(1, Math.ceil((pages * viewports * SECONDS_PER_PAGE_VIEWPORT) / CONCURRENCY / 60));
+  return Math.max(1, Math.ceil(estimateSeconds(pages, viewports) / 60));
+}
+
+// Time left, from how long the pages done so far really took. Null until there is enough to go on.
+export function remainingSeconds(elapsedSeconds, done, total) {
+  if (done < CONCURRENCY || done >= total) return null;
+  return (elapsedSeconds / done) * (total - done);
 }
 
 // Reads a file with one URL per line (blank lines and # comments are ignored).
@@ -72,8 +82,13 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
   } else {
     warnings.push({ code: 'no-sitemap' });
     try {
-      const { links, finalUrl } = await harvestMenuLinks(browser, entered);
+      const { links, allLinks, finalUrl } = await harvestMenuLinks(browser, entered);
       cleaned = cleanLinks(links, { site: entered, foundOn: finalUrl });
+      if (!cleaned.candidates.length) {
+        // No usable links in header, nav or footer: use the same-site links of the whole page, with the same limit.
+        warnings.push({ code: 'no-menu-links' });
+        cleaned = cleanLinks(allLinks, { site: entered, foundOn: finalUrl });
+      }
       linkTexts = cleaned.linkTexts;
     } catch (err) {
       warnings.push({ code: 'links-failed', detail: err.message.split('\n')[0] });
@@ -112,6 +127,7 @@ export async function analysePages({ browser, sample, viewports, onPageDone = ()
   const pages = sample.pages.map((p) => ({ url: p.url, reasons: p.reasons, results: [] }));
   let next = 0;
   let done = 0;
+  const started = Date.now();
 
   const worker = async () => {
     while (next < pages.length) {
@@ -128,7 +144,8 @@ export async function analysePages({ browser, sample, viewports, onPageDone = ()
         if (result.skipped) { page.skipped = result.skipped; break; }
         page.results.push(result);
       }
-      onPageDone(++done, pages.length, page);
+      done++;
+      onPageDone(done, pages.length, page, { remainingSeconds: remainingSeconds((Date.now() - started) / 1000, done, pages.length) });
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, pages.length) }, worker));
@@ -148,7 +165,12 @@ export async function scanSite({ url, viewports, onPlan = () => {}, onPageDone, 
   try {
     const sample = await planScan({ browser, url, ...options });
     onPlan(sample);
+    const startedAt = Date.now();
     const pages = await analysePages({ browser, sample, viewports, onPageDone });
+    const timing = {
+      estimatedSeconds: Math.round(estimateSeconds(sample.pages.length, viewports.length)),
+      actualSeconds: Math.round((Date.now() - startedAt) / 1000),
+    };
     return {
       tool: 'less-human-more-human',
       mode: sample.mode,
@@ -158,6 +180,7 @@ export async function scanSite({ url, viewports, onPlan = () => {}, onPageDone, 
       axeVersion: AXE_VERSION,
       browser: `Chromium ${browser.version()}`,
       viewports,
+      timing,
       sample: { ...sample, pages: sample.pages },
       pages,
     };

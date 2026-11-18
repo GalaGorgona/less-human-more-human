@@ -111,5 +111,10 @@
   "cli.page_findings_one": "1 finding ({breakdown})",
   "cli.page_findings_other": "{total} findings ({breakdown})",
   "cli.findings_summary_one": "Findings: 1 ({breakdown})",
-  "cli.findings_summary_other": "Findings: {total} ({breakdown})"
+  "cli.findings_summary_other": "Findings: {total} ({breakdown})",
+  "cli.progress_left": "(about {time} left)",
+  "cli.duration_min": "{m} min {s} s",
+  "cli.duration_s": "{s} s",
+  "cli.time_summary": "Time taken: {actual} (first estimate: {estimated}).",
+  "warn.no-menu-links": "No usable links were found in the header, nav or footer (the site may have no nav element), so the links of the whole home page were used instead."
 }

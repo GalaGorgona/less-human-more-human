@@ -157,15 +157,16 @@ export function cleanEntries(entries, { site, foundOn }) {
 
 const MENU_SELECTOR = 'header a[href], nav a[href], [role="navigation"] a[href], footer a[href]';
 
-// Without a sitemap: links in the menu and footer of one page (renders JavaScript menus).
+// Without a sitemap: links of one page (renders JavaScript menus). Menu and footer first; all links as a fallback.
 export async function harvestMenuLinks(browser, url) {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
-    const links = await page.$$eval(MENU_SELECTOR, (as) => as.map((a) => ({ href: a.href, text: (a.textContent || a.getAttribute('aria-label') || '').trim().slice(0, 120) })));
-    return { links, finalUrl: page.url() };
+    const read = (selector) => page.$$eval(selector, (as) => as.map((a) => ({ href: a.href, text: (a.textContent || a.getAttribute('aria-label') || '').trim().slice(0, 120) })));
+    // `links`: menu and footer. `allLinks`: the whole page, for sites with no header, nav or footer links.
+    return { links: await read(MENU_SELECTOR), allLinks: await read('a[href]'), finalUrl: page.url() };
   } finally {
     await context.close();
   }

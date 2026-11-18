@@ -96,6 +96,23 @@ test('without a sitemap: the entered URL plus menu and footer links, nothing mor
   assert.ok(r.raw.sample.warnings.some((w) => w.code === 'no-sitemap'));
 });
 
+test('without a sitemap and without nav: uses the same-site links of the whole home page', async () => {
+  const routes = {};
+  const s = await open(routes);
+  Object.assign(routes, {
+    '/': page('Home', '<a href="/uno">Uno</a> <a href="/dos">Dos</a> <a href="https://elsewhere.test/x">Fuera</a>'),
+    '/uno': page('Uno'), '/dos': page('Dos'),
+  });
+  const r = await run(s.base, []);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.urls.includes('/uno') && r.urls.includes('/dos'));
+  assert.ok(!r.urls.some((u) => u.includes('elsewhere')));
+  assert.ok(r.raw.sample.warnings.some((w) => w.code === 'no-menu-links'));
+  assert.match(r.stdout, /no usable links were found in the header, nav or footer/i);
+  assert.ok(r.raw.timing.actualSeconds >= 0 && r.raw.timing.estimatedSeconds > 0);
+  assert.match(r.stdout, /Time taken: .* \(first estimate: /);
+});
+
 test('multilingual: hreflang translations count once and every language gets its home', async () => {
   const routes = {};
   const s = await open(routes);

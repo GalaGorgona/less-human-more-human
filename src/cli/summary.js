@@ -41,6 +41,18 @@ function breakdownText(findings, t) {
     .join(', ');
 }
 
+export function durationText(seconds, t) {
+  const m = Math.floor(seconds / 60);
+  return m ? t('cli.duration_min', { m, s: seconds % 60 }) : t('cli.duration_s', { s: seconds });
+}
+
+// Progress line after each page; once there are enough pages done it adds the time left.
+export function progressLine(done, total, page, info, t) {
+  const base = t('cli.progress', { done, total, url: page.url });
+  if (info?.remainingSeconds == null) return base;
+  return `${base} ${t('cli.progress_left', { time: durationText(Math.max(1, Math.round(info.remainingSeconds)), t) })}`;
+}
+
 // What is shown before any page is analysed: where the pages came from, warnings and the estimate.
 export function formatPlan(sample, viewports, t) {
   const lines = [];
@@ -104,6 +116,9 @@ export function formatSummary(data, findings, t) {
   lines.push('');
   if (findings.length === 0) lines.push(t('cli.findings_none'));
   else lines.push(t.plural('cli.findings_summary', findings.length, { total: findings.length, breakdown: breakdownText(findings, t) }));
+  if (data.timing) {
+    lines.push('', t('cli.time_summary', { actual: durationText(data.timing.actualSeconds, t), estimated: durationText(data.timing.estimatedSeconds, t) }));
+  }
   lines.push('', t('cli.limits_1'), t('cli.limits_2'));
   return lines.join('\n');
 }
