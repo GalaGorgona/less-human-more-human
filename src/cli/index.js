@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { scanSite, readUrlsFile } from '../scan/scanSite.js';
 import { viewportNames } from '../scan/viewports.js';
-import { normalizeFindings } from '../analyze/normalize.js';
+import { analyse } from '../analyze/analyse.js';
 import { normalizeUrl, sameSite } from '../sample/urls.js';
 import { LANGS, createT, detectLang } from '../i18n/index.js';
 import { formatPlan, formatSummary, progressLine } from './summary.js';
@@ -97,16 +97,16 @@ export async function run(argv) {
       if (total > 1) console.log(progressLine(done, total, page, info, t));
     },
   });
-  const findings = normalizeFindings(data);
+  const analysis = analyse(data);
 
   const outDir = path.resolve(values.out);
   await mkdir(outDir, { recursive: true });
   const rawFile = path.join(outDir, 'raw-results.json');
   const findingsFile = path.join(outDir, 'findings.json');
   await writeFile(rawFile, JSON.stringify(data, null, 2));
-  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, findings }, null, 2));
+  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, summary: analysis.summary, startHere: analysis.startHere, findings: analysis.findings }, null, 2));
 
-  console.log(formatSummary(data, findings, t));
+  console.log(formatSummary(data, analysis, t));
   console.log(`\n${t('cli.raw_saved', { file: rawFile })}`);
   console.log(t('cli.findings_saved', { file: findingsFile }));
   const analysed = data.pages.filter((p) => !p.skipped);

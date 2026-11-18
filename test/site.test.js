@@ -53,7 +53,8 @@ test('default mode: sitemap, one page per type, mandatory pages, 404 and a faili
   assert.equal(notFound.results[0].status, 404);
   assert.ok(notFound.results[0].violations, 'the 404 page is analysed');
   const { findings, sample } = JSON.parse(await readFile(path.join(r.out, 'findings.json'), 'utf8'));
-  assert.ok(findings.every((f) => f.page.startsWith(b)), 'every finding knows its page');
+  assert.ok(findings.every((f) => f.pages.length && f.pages.every((p) => p.startsWith(b))), 'every finding knows its pages');
+  assert.ok(findings.every((f) => f.impact && f.effort && f.score > 0));
   assert.ok(sample.pages.every((p) => p.reasons.length));
   assert.equal(sample.robots, 'ignored');
 });

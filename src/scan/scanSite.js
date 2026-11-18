@@ -6,7 +6,7 @@ import { AXE_VERSION, scanInViewport } from './scanPage.js';
 import { discoverSitemap, fetchRobots, cleanEntries, cleanLinks, harvestMenuLinks, isAllowedByRobots } from './discover.js';
 import { normalizeUrl, sameSite, urlKey } from '../sample/urls.js';
 import { selectSample } from '../sample/select.js';
-import { isFlatSite } from '../sample/templates.js';
+import { describePages, isFlatSite, typeOfUrl } from '../sample/templates.js';
 import { SAMPLE_SEED } from '../sample/rng.js';
 
 export const CONCURRENCY = 2; // few pages at a time: be kind to the site
@@ -47,7 +47,7 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
   };
 
   if (mode === 'page') {
-    sample.pages = [{ url: entered, reasons: [{ code: 'entered' }] }];
+    sample.pages = [{ url: entered, reasons: [{ code: 'entered' }], type: typeOfUrl(entered) }];
     return sample;
   }
 
@@ -63,7 +63,8 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
     const cleaned = cleanEntries(urlsList.map((loc) => ({ loc, alternates: [] })), { site: entered, foundOn: 'urls-file' });
     documents.push(...cleaned.documents);
     for (const c of cleaned.candidates) add(c.url, 'urls-file');
-    sample.pages = [...pages.values()];
+    const { languages } = describePages([...pages.values()].map((p) => ({ url: p.url })));
+    sample.pages = [...pages.values()].map((p) => ({ ...p, type: typeOfUrl(p.url, languages) }));
     sample.documents = documents;
     sample.candidates = cleaned.candidates.length;
     return sample;
@@ -134,7 +135,7 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
 export async function analysePages({ browser, sample, viewports, onPageDone = () => {} }) {
   const claims = new Map(sample.pages.map((p, i) => [urlKey(p.url), i]));
   const stepOf = (p) => Number(p.reasons.find((r) => r.code === 'critical')?.detail) || undefined;
-  const pages = sample.pages.map((p) => ({ url: p.url, reasons: p.reasons, ...(stepOf(p) && { processStep: stepOf(p) }), results: [] }));
+  const pages = sample.pages.map((p) => ({ url: p.url, type: p.type, reasons: p.reasons, ...(stepOf(p) && { processStep: stepOf(p) }), results: [] }));
   let next = 0;
   let done = 0;
   const started = Date.now();

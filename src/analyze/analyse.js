@@ -1,0 +1,20 @@
+// All of phase 4: group, find templates, set impact and effort, order and pick where to start.
+import { groupFindings } from './group.js';
+import { compareForReport, startHere } from './priority.js';
+import { LEVELS } from './impact.js';
+
+export function analyse(data) {
+  const criticalUrls = new Set((data.sample?.process ?? []).map((p) => p.url));
+  const { pageFindings, findings: grouped } = groupFindings(data, { criticalUrls });
+  const findings = [...grouped].sort(compareForReport);
+  const top = startHere(findings);
+  const byLevel = Object.fromEntries(LEVELS.map((l) => [l, findings.filter((f) => f.impact === l).length]));
+  const byScope = {};
+  for (const f of findings) byScope[f.scope ?? 'none'] = (byScope[f.scope ?? 'none'] ?? 0) + 1;
+  return {
+    pageFindings,
+    findings,
+    startHere: top.map((f) => f.id),
+    summary: { pagesAnalysed: data.pages.filter((p) => !p.skipped && p.results.some((r) => !r.error)).length, findings: findings.length, byLevel, byScope },
+  };
+}

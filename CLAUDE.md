@@ -120,7 +120,7 @@ Cada página se analiza con cada viewport pedido. No se usa un user-agent con un
 Basada en la metodología WCAG-EM del W3C. Analizar las 20 primeras URLs del sitemap no es representativo: suelen ser páginas del mismo tipo. La muestra se construye así, hasta llegar a `--max-pages`:
 1. La página de inicio.
 2. Las páginas del camino crítico (`--critical`), siempre incluidas.
-3. Una página por cada tipo de plantilla detectado. En la v0.1 el tipo se deduce solo del patrón de la URL: el primer segmento cuando hay al menos dos niveles (`/blog/*`, `/habitaciones/*`, `/producto/*`). Las páginas de un solo nivel (`/contacto`, `/nosotros`) cuentan como "páginas sueltas". Con URLs planas (todo en la raíz) casi todo saldrá como "páginas sueltas"; la herramienta avisa cuando las "páginas sueltas" son el grupo más grande de la web. La huella de la estructura del HTML para distinguir plantillas queda para la v0.2.
+3. Una página por cada tipo de plantilla detectado. En la v0.1 el tipo se deduce solo del patrón de la URL: el primer segmento cuando hay al menos dos niveles (`/blog/*`, `/habitaciones/*`, `/producto/*`). Las páginas de un solo nivel (`/contacto`, `/nosotros`) cuentan como "páginas sueltas". Para poder detectar plantillas de un tipo de página (apartado 6.3), cada tipo se completa hasta 3 páginas cuando hay candidatas (solo tipos con al menos 3), antes de pasar al azar; esas páginas extra no pueden pasar de la mitad de `--max-pages`, y los archivos de etiquetas y categorías y las páginas sueltas se quedan en una. Con URLs planas (todo en la raíz) casi todo saldrá como "páginas sueltas"; la herramienta avisa cuando las "páginas sueltas" son el grupo más grande de la web. La huella de la estructura del HTML para distinguir plantillas queda para la v0.2.
 4. Páginas obligatorias si existen: contacto, aviso legal, declaración de accesibilidad, búsqueda (se buscan por patrones en español, inglés, catalán e italiano) y 404 (se pide una URL inventada del mismo dominio).
 5. El resto, elegidas al azar entre las que quedan, con una semilla fija para que el análisis se pueda repetir. Los archivos de etiquetas y categorías (`tag`, `category`, `autor` y similares) pesan menos en el azar (un cuarto) para preferir páginas de contenido.
 
@@ -163,9 +163,21 @@ Esta es la parte que convierte el escáner en criterio. Cada hallazgo tiene tres
 | **Moderado** | Molesta o confunde, pero no impide | Enlaces con texto genérico, un fragmento en otro idioma sin marcar |
 | **Menor** | Mejora recomendable | Landmarks duplicados sin nombre |
 
-Se parte del impacto que asigna axe-core (critical, serious, moderate, minor) y se ajusta con estas reglas:
+Se parte del impacto que asigna axe-core (critical → Bloqueante, serious → Grave, moderate → Moderado, minor → Menor) y se ajusta con estas reglas:
 - Si el hallazgo está en una página del camino crítico (`--critical`) o en un formulario, sube un nivel (sin pasar de Bloqueante).
 - Si afecta a la navegación principal o a un elemento de plantilla, sube un nivel.
+- **Como máximo un nivel**, aunque se cumplan varias condiciones. El informe anota cuáles se cumplieron.
+- "Formulario": el elemento está dentro de un `form` o es un control de formulario. "Navegación principal": está dentro de `nav`, `[role=navigation]` o `header`, y no dentro de `footer`. Se marcan al escanear.
+
+**Excepciones por regla** (cuando el impacto de axe no refleja el efecto real; criterio de la auditora, en `src/analyze/impact.js`). La excepción sustituye al impacto de axe y después se aplican las subidas:
+
+| Regla | Nivel | Motivo |
+|---|---|---|
+| `html-has-lang` | Grave | axe ya dice serious; queda escrito por si cambia |
+| `link-name` | Bloqueante | Un enlace sin nombre bloquea igual que un botón sin nombre |
+| `image-alt` | Grave | Una imagen informativa sin alt dificulta pero rara vez impide; los enlaces y botones con imagen los cubren `link-name` y `button-name` |
+| `meta-viewport` | Grave | Bloquear el zoom impide leer a baja visión |
+| `target-size` | Moderado | El criterio 2.5.8 tiene muchas excepciones y axe lo detecta en parte |
 
 ### 6.2 Esfuerzo (quién lo arregla y cuánto cuesta)
 
@@ -190,15 +202,38 @@ Reglas:
 - El umbral es del 80% y no del 100% porque algunas páginas pueden usar una variante del componente o no haber cargado bien.
 - En el informe se presenta como "arreglarlo una vez corrige N páginas" e indica qué tipo de página o componente es.
 
-Para detectar el mismo componente se compara la regla de axe y un selector normalizado (sin índices ni IDs generados).
+Para detectar el mismo componente se compara la regla de axe y un selector normalizado (sin posiciones `:nth-child`, IDs generados ni clases con hash).
+
+**Qué es un hallazgo agrupado:** cada componente que es plantilla (global o de un tipo) es un hallazgo propio, porque se arregla en un solo sitio. Todo lo demás de una misma regla (repetido y puntual) se junta en un único hallazgo por regla: 29 imágenes de contenido sin alt son un hallazgo, y el logo de la cabecera sin alt es otro, que corrige todas las páginas a la vez.
+
+Con `--page` no hay detección de plantilla y el alcance no se calcula.
+
+La tabla de esfuerzo por regla está en `src/analyze/effort.js` (las 70 reglas de axe con nuestras etiquetas; una prueba comprueba que ninguna queda sin clasificar). Por ejemplo, `p-as-heading` es Contenido, `color-contrast` es Estilo, `label` es Estructura y `nested-interactive` es Interacción.
 
 ### 6.4 Orden en el informe
 
-1. Bloqueantes, y dentro de ellos primero los de plantilla y los de menor esfuerzo.
+1. Bloqueantes, y dentro de ellos primero los de plantilla (global, luego de tipo) y los de menor esfuerzo.
 2. Graves, con el mismo criterio.
-3. Moderados y menores.
+3. Moderados y menores (moderados primero), con el mismo criterio.
+
+A igualdad, gana el que afecta a más páginas.
 
 El informe abre con una sección de **"Por dónde empezar"**: los cinco hallazgos con mejor relación entre impacto y esfuerzo. Es la respuesta para un equipo con poco presupuesto.
+
+### 6.5 Puntuación de "Por dónde empezar"
+
+```
+puntuación = peso del impacto × factor de alcance ÷ coste del esfuerzo
+```
+
+| Impacto | Peso | Alcance | Factor | Esfuerzo | Coste |
+|---|---|---|---|---|---|
+| Bloqueante | 8 | Plantilla global | ×3 | Contenido | 1 |
+| Grave | 4 | Plantilla de un tipo | ×2 | Estilo | 2 |
+| Moderado | 2 | Repetido | ×1,5 | Estructura | 3 |
+| Menor | 1 | Puntual | ×1 | Interacción | 5 |
+
+Gana la puntuación más alta; a igualdad, el mayor impacto, luego el que afecta a más páginas y luego el nombre de la regla. Los pesos están en `src/analyze/weights.js`. Es una ayuda para ordenar, no una medida de cumplimiento: no se muestra como nota.
 
 ---
 

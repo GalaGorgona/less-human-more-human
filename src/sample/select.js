@@ -1,7 +1,7 @@
 // Builds the sample (CLAUDE.md, section 5.1). Pure: no network.
 import { urlKey } from './urls.js';
 import { seededShuffle, seededWeightedOrder } from './rng.js';
-import { describePages, isArchiveType } from './templates.js';
+import { describePages, isArchiveType, typeOfUrl } from './templates.js';
 import { mandatoryKind, MANDATORY_KINDS } from './mandatory.js';
 
 const ARCHIVE_WEIGHT = 0.25;
@@ -22,7 +22,7 @@ export function selectSample({ entered, home, critical = [], candidates = [], no
   const has = (url) => sample.has(urlKey(url));
   const room = () => sample.size < maxPages;
 
-  const all = [{ url: entered }, { url: home }, ...candidates];
+  const all = [{ url: entered }, { url: home }, ...critical.map((url) => ({ url })), ...candidates];
   const { pages: described, languages } = describePages(all.filter((e, i, a) => a.findIndex((o) => urlKey(o.url) === urlKey(e.url)) === i));
   const info = new Map(described.map((p) => [p.key, p]));
   const infoOf = (url) => info.get(urlKey(url));
@@ -69,6 +69,27 @@ export function selectSample({ entered, home, critical = [], candidates = [], no
     else skipped.push({ url: notFound, code: 'max-pages', mandatory: 'not-found' });
   }
 
+  // 5b. Up to 3 pages per page type, so shared templates can be detected (CLAUDE.md, 6.3).
+  // The extra pages are at most half of --max-pages. Archives and standalone pages stay at one.
+  const inMain = (p) => p.type !== 'home' && (p.lang === mainLang || !mainClusters.has(p.cluster));
+  const extraLimit = Math.floor(maxPages / 2);
+  const pools = new Map();
+  for (const type of types.filter((ty) => ty !== 'single' && !isArchiveType(ty))) {
+    pools.set(type, seededShuffle(described.filter((p) => p.type === type && !has(p.url) && inMain(p)).map((p) => p.url)));
+  }
+  const inSample = (type) => [...sample.values()].filter((x) => (infoOf(x.url)?.type ?? typeOfUrl(x.url, languages)) === type).length;
+  let extras = 0;
+  for (let progressed = true; progressed && room() && extras < extraLimit;) {
+    progressed = false;
+    for (const [type, pool] of pools) {
+      if (!room() || extras >= extraLimit) break;
+      if (inSample(type) >= 3 || !pool.length || inSample(type) + pool.length < 3) continue;
+      add(pool.shift(), 'template-extra', type);
+      extras++;
+      progressed = true;
+    }
+  }
+
   // 6. The rest at random, with a fixed seed.
   // Tag and category archives weigh less than content pages.
   const rest = seededWeightedOrder(
@@ -81,5 +102,10 @@ export function selectSample({ entered, home, critical = [], candidates = [], no
     add(url, 'random');
   }
 
-  return { pages: [...sample.values()], skipped, missing, languages: [...languages], candidates: described };
+  // Every page keeps its type (used to detect shared templates between pages of one type).
+  const typed = [...sample.values()].map((p) => ({
+    ...p,
+    type: notFound && urlKey(p.url) === urlKey(notFound) ? 'not-found' : infoOf(p.url)?.type ?? typeOfUrl(p.url, languages),
+  }));
+  return { pages: typed, skipped, missing, languages: [...languages], candidates: described };
 }

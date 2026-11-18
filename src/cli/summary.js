@@ -1,12 +1,13 @@
 // Builds the readable terminal text. Pure functions: no I/O.
 import { axeHelp } from '../i18n/index.js';
 import { explain } from '../analyze/explanations.js';
-import { IMPACTS_BY_SEVERITY, countByImpact } from '../analyze/normalize.js';
+import { LEVELS } from '../analyze/impact.js';
 import { estimateMinutes, MANY_URLS } from '../scan/scanSite.js';
 
+const AXE_IMPACTS = ['critical', 'serious', 'moderate', 'minor'];
 const rank = (impact) => {
-  const i = IMPACTS_BY_SEVERITY.indexOf(impact);
-  return i === -1 ? IMPACTS_BY_SEVERITY.length : i;
+  const i = AXE_IMPACTS.indexOf(impact);
+  return i === -1 ? AXE_IMPACTS.length : i;
 };
 
 export function viewportLabel(name, t) {
@@ -22,6 +23,7 @@ export function reasonText(reason, t) {
   switch (reason.code) {
     case 'critical': return t('reason.critical', { step: reason.detail });
     case 'mandatory': return t(`reason.mandatory.${reason.detail}`);
+    case 'template-extra': return t('reason.template-extra', { type: reason.detail });
     case 'template': return t('reason.template', { type: reason.detail === 'single' ? t('type.single') : reason.detail });
     case 'language-home': return t('reason.language-home', { lang: reason.detail });
     default: return t(`reason.${reason.code}`);
@@ -33,13 +35,6 @@ function ruleHelp(rule, t) {
   const axe = axeHelp(rule, t.lang);
   if (t.lang === 'en' || axe !== rule.help) return axe;
   return explain(rule.id, t)?.title ?? axe;
-}
-
-function breakdownText(findings, t) {
-  const counts = countByImpact(findings);
-  return IMPACTS_BY_SEVERITY.filter((i) => counts[i])
-    .map((i) => t('cli.breakdown_item', { count: counts[i], impact: t(`impact.${i}${counts[i] === 1 ? '' : '_plural'}`) }))
-    .join(', ');
 }
 
 export function durationText(seconds, t) {
@@ -78,13 +73,13 @@ export function formatPlan(sample, viewports, t) {
   return lines.join('\n');
 }
 
-function pageLine(index, page, findings, t) {
-  const own = findings.filter((f) => f.page === page.url);
+function pageLine(index, page, pageFindings, t) {
+  const own = pageFindings.filter((f) => f.page === page.url);
   const reasons = page.reasons.map((r) => reasonText(r, t)).join('; ');
   let outcome;
   if (page.skipped) outcome = t(`skip.${page.skipped.code}`, { target: page.skipped.target ?? '' });
   else if (page.results.every((r) => r.error)) outcome = t('cli.viewport_failed_short', { reason: errorReason(page.results[0].error, t) });
-  else outcome = own.length ? t.plural('cli.page_findings', own.length, { total: own.length, breakdown: breakdownText(own, t) }) : t('cli.page_no_findings');
+  else outcome = own.length ? t.plural('cli.page_findings', own.length, { total: own.length }) : t('cli.page_no_findings');
   return `  ${index}. ${page.url}\n     ${reasons}\n     ${outcome}`;
 }
 
@@ -104,13 +99,38 @@ function viewportDetail(result, t) {
   return lines;
 }
 
-export function formatSummary(data, findings, t) {
+function titleOf(f, t) {
+  return explain(f.rule, t)?.title ?? ruleHelp({ id: f.rule, help: f.help }, t);
+}
+
+function scopeText(f, t) {
+  if (f.scope === 'global') return t('scope.global', { pages: f.pageCount });
+  if (f.scope === 'type') return t('scope.type', { type: f.type, pages: f.pageCount });
+  if (f.scope === 'repeated') return t('scope.repeated', { pages: f.pageCount });
+  if (f.scope === 'single') return t('scope.single');
+  return '';
+}
+
+// One finding as it is shown in the terminal.
+function findingLines(index, f, t) {
+  const facts = [t(`level.${f.impact}`), t(`effort.${f.effort}`), scopeText(f, t)].filter(Boolean).join(' · ');
+  const lines = [`  ${index}. ${titleOf(f, t)} (${f.rule})`, `     ${facts}`];
+  if (f.impactRaised) {
+    lines.push(`     ${t('cli.raised', { from: t(`level.${f.baseImpact}`), reasons: f.impactReasons.map((r) => t(`raise.${r}`)).join(', ') })}`);
+  }
+  if (f.component) lines.push(`     ${t('cli.component', { selector: f.component })}`);
+  lines.push(`     ${t.plural('cli.occurrences', f.occurrences, {})}${f.wcag.length ? ` · WCAG ${f.wcag.join(', ')} (${f.level})` : ''}`);
+  return lines;
+}
+
+export function formatSummary(data, analysis, t) {
+  const { pageFindings, findings, startHere, summary } = analysis;
   const lines = [];
   if (data.pages.length === 1 && !data.pages[0].skipped) {
     for (const r of data.pages[0].results) lines.push(...viewportDetail(r, t));
   } else {
     lines.push('', t('cli.pages_header', { count: data.pages.length }));
-    data.pages.forEach((p, i) => lines.push(pageLine(i + 1, p, findings, t)));
+    data.pages.forEach((p, i) => lines.push(pageLine(i + 1, p, pageFindings, t)));
   }
   const documents = data.sample?.documents ?? [];
   const robotsBlocked = (data.sample?.skipped ?? []).filter((s) => s.code === 'robots').length;
@@ -119,9 +139,18 @@ export function formatSummary(data, findings, t) {
   for (const w of data.sample?.warnings ?? []) {
     if (w.code === 'not-found-soft') lines.push('', t('warn.not-found-soft'));
   }
+
   lines.push('');
-  if (findings.length === 0) lines.push(t('cli.findings_none'));
-  else lines.push(t.plural('cli.findings_summary', findings.length, { total: findings.length, breakdown: breakdownText(findings, t) }));
+  if (findings.length === 0) {
+    lines.push(t('cli.findings_none'));
+  } else {
+    lines.push(t('cli.levels_header', { total: findings.length }));
+    for (const level of LEVELS) lines.push(`  ${t(`level.${level}`)}: ${summary.byLevel[level]}`);
+    const templates = (summary.byScope.global ?? 0) + (summary.byScope.type ?? 0);
+    if (templates) lines.push(t.plural('cli.templates', templates, {}));
+    lines.push('', t('cli.start_header'));
+    startHere.forEach((id, i) => lines.push(...findingLines(i + 1, findings.find((f) => f.id === id), t)));
+  }
   if (data.timing) {
     lines.push('', t('cli.time_summary', { actual: durationText(data.timing.actualSeconds, t), estimated: durationText(data.timing.estimatedSeconds, t) }));
   }

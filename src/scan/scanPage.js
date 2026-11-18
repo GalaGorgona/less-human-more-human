@@ -12,6 +12,33 @@ const PAGE_TIMEOUT_MS = 90_000; // everything for one page in one viewport
 const withTimeout = (promise, ms) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`Timed out after ${ms / 1000} s`)), ms).unref())]);
 
+const MAX_FLAGGED_NODES = 2000;
+
+// Marks each failing element that is in a form or in the main navigation, for the impact rules (CLAUDE.md, 6.1).
+async function addDomFlags(page, violations) {
+  const jobs = [];
+  for (const v of violations) {
+    for (const node of v.nodes) {
+      if (jobs.length >= MAX_FLAGGED_NODES) break;
+      if (node.target.length === 1 && typeof node.target[0] === 'string') jobs.push({ node, selector: node.target[0] });
+    }
+  }
+  if (!jobs.length) return;
+  const flags = await page.evaluate((selectors) => selectors.map((sel) => {
+    try {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      return {
+        inForm: !!el.closest('form') || el.matches('input, select, textarea, label, fieldset, legend, output'),
+        inNav: !!el.closest('nav, [role="navigation"], header') && !el.closest('footer'),
+      };
+    } catch {
+      return null;
+    }
+  }), jobs.map((j) => j.selector));
+  jobs.forEach((j, i) => { if (flags[i]) j.node.lhmh = flags[i]; });
+}
+
 // Scans one URL in one viewport. Never throws: failures are recorded in `error`.
 // allowErrorStatus: analyse the page even if it answers 404 (the made-up URL used to test the 404 page).
 // shouldAnalyse(finalUrl): false when the page redirected to one that is already in the sample.
@@ -37,6 +64,7 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
       const type = (response?.headers()['content-type'] ?? 'text/html').toLowerCase();
       if (!/html/.test(type)) { result.skipped = { code: 'not-html' }; return; }
       const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      await addDomFlags(page, axe.violations).catch(() => {});
       result.title = await page.title();
       result.violations = axe.violations;
       result.incomplete = axe.incomplete;

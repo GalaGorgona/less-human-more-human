@@ -64,10 +64,12 @@ function normalizePage(page) {
         const selector = selectorOf(node);
         let element = finding.elements.find((e) => e.selector === selector);
         if (!element) {
-          element = { selector, html: node.html, viewports: [] };
+          element = { selector, html: node.html, viewports: [], inForm: false, inNav: false };
           finding.elements.push(element);
         }
         if (!element.viewports.includes(result.viewport)) element.viewports.push(result.viewport);
+        element.inForm ||= !!node.lhmh?.inForm;
+        element.inNav ||= !!node.lhmh?.inNav;
       }
     }
   }

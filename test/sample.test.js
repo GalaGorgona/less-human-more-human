@@ -189,3 +189,31 @@ test('mandatory pages left out by --max-pages are marked, not treated as missing
   assert.deepEqual(s.skipped.filter((x) => x.mandatory).map((x) => x.mandatory).sort(), ['contact', 'legal', 'not-found']);
   assert.ok(!s.missing.includes('contact') && !s.missing.includes('legal'));
 });
+
+const many = (prefix, n) => Array.from({ length: n }, (_, i) => `/${prefix}/p${i}`);
+const extrasOf = (s) => s.pages.filter((p) => p.reasons.some((r) => r.code === 'template-extra'));
+
+test('up to 3 pages per page type, so shared templates can be detected', () => {
+  const s = selectSample({ entered: B + '/', home: B + '/', candidates: urls([...many('blog', 6), ...many('rooms', 2)]), maxPages: 20 });
+  const blog = s.pages.filter((p) => p.type === 'blog/*');
+  assert.ok(blog.length >= 3);
+  assert.equal(extrasOf(s).filter((p) => p.type === 'blog/*').length, 2, 'one by template, two extra');
+  assert.equal(extrasOf(s).filter((p) => p.type === 'rooms/*').length, 0, 'a type with fewer than 3 pages is not topped up');
+});
+
+test('the extra pages are at most half of --max-pages', () => {
+  const s = selectSample({ entered: B + '/', home: B + '/', candidates: urls([...many('a', 6), ...many('b', 6), ...many('c', 6), ...many('d', 6)]), maxPages: 10 });
+  assert.equal(extrasOf(s).length, 5);
+  assert.equal(s.pages.length, 10);
+});
+
+test('tag and category archives and standalone pages stay at one page', () => {
+  const s = selectSample({ entered: B + '/', home: B + '/', candidates: urls([...many('tag', 6), ...many('category', 6), '/a', '/b', '/c', '/d']), maxPages: 20 });
+  assert.equal(extrasOf(s).length, 0);
+});
+
+test('every page of the sample keeps its type, and the made-up 404 URL is "not-found"', () => {
+  const s = selectSample({ entered: B + '/blog/a', home: B + '/', candidates: urls(['/blog/a', '/blog/b', '/contacto']), notFound: B + '/no-existe', maxPages: 20 });
+  const typeOf = (path) => s.pages.find((p) => p.url === B + path).type;
+  assert.deepEqual([typeOf('/'), typeOf('/blog/a'), typeOf('/contacto'), typeOf('/no-existe')], ['home', 'blog/*', 'single', 'not-found']);
+});

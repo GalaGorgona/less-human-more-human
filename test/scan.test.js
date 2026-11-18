@@ -72,11 +72,16 @@ test('saves findings.json with the findings of both viewports merged', async () 
   const out = await mkdtemp(path.join(os.tmpdir(), 'lhmh-'));
   const r = await cli(`${base}/responsive`, '--page', '--out', out, '--lang', 'en');
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /Findings: 2 \(2 critical\)/);
-  const { findings } = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
-  const byId = Object.fromEntries(findings.map((f) => [f.rule, f]));
-  assert.deepEqual(byId['button-name'].viewports, ['mobile']);
-  assert.deepEqual(byId['image-alt'].viewports, ['desktop']);
+  assert.match(r.stdout, /Findings by impact level \(2 in total\)/);
+  assert.match(r.stdout, /Where to start/);
+  const { findings, summary, startHere } = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
+  const byRule = Object.fromEntries(findings.map((f) => [f.rule, f]));
+  assert.deepEqual(byRule['button-name'].viewports, ['mobile']);
+  assert.deepEqual(byRule['image-alt'].viewports, ['desktop']);
+  assert.equal(byRule['button-name'].impact, 'blocker');
+  assert.equal(byRule['image-alt'].impact, 'serious', 'image-alt is Serious in the impact table');
+  assert.deepEqual(summary.byLevel, { blocker: 1, serious: 1, moderate: 0, minor: 0 });
+  assert.deepEqual([...startHere].sort(), findings.map((f) => f.id).sort());
 });
 
 test('invalid URL and invalid viewport are rejected', async () => {

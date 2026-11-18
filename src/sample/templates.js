@@ -75,3 +75,8 @@ export function isFlatSite(described, minPages = 5) {
   const single = counts.get('single') ?? 0;
   return [...counts.entries()].every(([type, n]) => type === 'single' || n < single);
 }
+
+// Type of one URL, given the language prefixes already detected for the site.
+export function typeOfUrl(url, languages = new Set()) {
+  return templateType(splitLanguage(new URL(url).pathname, languages).rest);
+}
