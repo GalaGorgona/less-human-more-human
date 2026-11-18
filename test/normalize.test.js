@@ -43,3 +43,14 @@ test('ignores viewports that could not be analysed and counts by impact', () => 
   assert.ok(findings.every((f) => f.inAllViewports));
   assert.deepEqual(countByImpact(normalizeFindings(sample)), { critical: 1, serious: 2 });
 });
+
+test('adds related criteria from our own list, separate from the axe ones', () => {
+  const data = { results: [{ viewport: 'mobile', error: null, incomplete: [], violations: [
+    { id: 'select-name', impact: 'critical', help: 'h', helpUrl: 'u', tags: ['wcag2a', 'wcag412'], nodes: [{ html: '<select>', target: ['select'] }] },
+    { id: 'image-alt', impact: 'critical', help: 'h', helpUrl: 'u', tags: ['wcag2a', 'wcag111'], nodes: [{ html: '<img>', target: ['img'] }] },
+  ] }] };
+  const byId = Object.fromEntries(normalizeFindings(data).map((f) => [f.id, f]));
+  assert.deepEqual(byId['select-name'].wcag, ['4.1.2']);
+  assert.deepEqual(byId['select-name'].relatedWcag, ['1.3.1', '3.3.2']);
+  assert.deepEqual(byId['image-alt'].relatedWcag, []);
+});

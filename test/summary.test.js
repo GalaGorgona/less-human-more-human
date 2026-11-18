@@ -43,7 +43,7 @@ test('reports errors per viewport and always includes the limits notice', () => 
 test('in Spanish a rule axe does not translate uses our own title, and impacts are pluralised', () => {
   const d = { results: [{ viewport: 'mobile', violations: [v('target-size', 'serious', 2, 'English only'), v('a', 'serious', 1, 'x')], incomplete: [] }] };
   const out = formatSummary(d, normalizeFindings(d), createT('es'));
-  assert.match(out, /Objetivos táctiles demasiado pequeños/);
+  assert.match(out, /Botones y enlaces demasiado pequeños para pulsar/);
   assert.doesNotMatch(out, /English only/);
   assert.match(out, /Hallazgos: 2 \(2 serios\)/);
 });

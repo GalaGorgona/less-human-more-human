@@ -1,12 +1,18 @@
 // Plain-language explanations live in the language files (rule.<id>.*).
-// This list says which rules have one and that they are still first drafts to review.
+// This list says which rules have one and whether it is still a draft pending review.
 export const EXPLAINED_RULES = {
-  'image-alt': { draft: true },
-  'select-name': { draft: true },
-  'color-contrast': { draft: true },
-  'html-has-lang': { draft: true },
-  'link-name': { draft: true },
-  'target-size': { draft: true },
+  'image-alt': { draft: false },
+  'select-name': { draft: false },
+  'color-contrast': { draft: false },
+  'html-has-lang': { draft: false },
+  'link-name': { draft: false },
+  'target-size': { draft: false },
+};
+
+// Extra criteria a rule relates to, besides the ones axe tags. In the coverage matrix they
+// are marked "review", never "does not meet" (CLAUDE.md, section 10.4).
+export const RELATED_WCAG = {
+  'select-name': ['1.3.1', '3.3.2'],
 };
 
 // Returns { title, what, who, fix, draft } in the language of `t`, or null if the rule has none.

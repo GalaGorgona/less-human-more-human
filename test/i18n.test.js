@@ -36,12 +36,12 @@ test('every literal key used in the code exists in the language files', () => {
   }
 });
 
-test('every explained rule has title, what, who and fix in both languages and is marked as draft', () => {
+test('every explained rule has title, what, who and fix in both languages and is not a draft', () => {
   for (const id of Object.keys(EXPLAINED_RULES)) {
     for (const lang of ['en', 'es']) {
       const e = explain(id, createT(lang));
       for (const part of ['title', 'what', 'who', 'fix']) assert.ok(e[part] && !e[part].startsWith('rule.'), `${id}.${part} (${lang})`);
-      assert.equal(e.draft, true);
+      assert.equal(e.draft, false);
     }
   }
   assert.equal(explain('not-a-rule', createT('en')), null);

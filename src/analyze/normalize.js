@@ -1,3 +1,5 @@
+import { RELATED_WCAG } from './explanations.js';
+
 // Turns the raw axe results into findings: one per rule, with both viewports merged.
 // No grouping across pages and no priority yet (that is a later phase).
 
@@ -34,6 +36,7 @@ export function normalizeFindings(data) {
           help: violation.help,
           helpUrl: violation.helpUrl,
           wcag: wcagFromTags(violation.tags),
+          relatedWcag: RELATED_WCAG[violation.id] ?? [],
           level: levelFromTags(violation.tags),
           axeImpact: violation.impact,
           viewports: [],
