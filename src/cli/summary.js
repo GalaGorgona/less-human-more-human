@@ -20,6 +20,7 @@ export function errorReason(error, t) {
 // Why a page entered the sample, in words.
 export function reasonText(reason, t) {
   switch (reason.code) {
+    case 'critical': return t('reason.critical', { step: reason.detail });
     case 'mandatory': return t(`reason.mandatory.${reason.detail}`);
     case 'template': return t('reason.template', { type: reason.detail === 'single' ? t('type.single') : reason.detail });
     case 'language-home': return t('reason.language-home', { lang: reason.detail });
@@ -64,7 +65,7 @@ export function formatPlan(sample, viewports, t) {
   }
   for (const w of sample.warnings) {
     if (w.code === 'no-sitemap') continue;
-    lines.push(t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
+    lines.push(w.code === 'mandatory-missing' ? t(`warn.mandatory-missing.${w.detail}`) : t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
   }
   const labels = viewports.map((v) => viewportLabel(v, t)).join(t('cli.viewports_sep'));
   lines.push(t.plural('cli.plan', sample.pages.length, { viewports: labels, minutes: estimateMinutes(sample.pages.length, viewports.length) }));

@@ -1,14 +1,17 @@
 // Builds the sample (CLAUDE.md, section 5.1). Pure: no network.
 import { urlKey } from './urls.js';
-import { seededShuffle } from './rng.js';
-import { describePages } from './templates.js';
+import { seededShuffle, seededWeightedOrder } from './rng.js';
+import { describePages, isArchiveType } from './templates.js';
 import { mandatoryKind, MANDATORY_KINDS } from './mandatory.js';
+
+const ARCHIVE_WEIGHT = 0.25;
 
 // Reasons are codes; the terminal and the report translate them.
 // Returns { pages: [{ url, reasons: [{ code, detail? }] }], skipped, languages }.
 export function selectSample({ entered, home, critical = [], candidates = [], notFound = null, maxPages = 20, linkTexts = {} }) {
   const sample = new Map();
   const skipped = [];
+  const missing = [];
   const add = (url, code, detail) => {
     const key = urlKey(url);
     if (!sample.has(key)) sample.set(key, { url, reasons: [] });
@@ -33,7 +36,7 @@ export function selectSample({ entered, home, critical = [], candidates = [], no
     const langHome = described.find((p) => p.lang === lang && p.type === 'home');
     add(langHome ? langHome.url : new URL(`/${lang}/`, home).href, 'language-home', lang);
   }
-  for (const url of critical) add(url, 'critical');
+  [...new Set(critical.map(urlKey))].forEach((key, i) => add(critical.find((u) => urlKey(u) === key), 'critical', String(i + 1)));
 
   // Pages that may still be picked: main language, plus pages that exist in no main-language version.
   const mainClusters = new Set(described.filter((p) => p.lang === mainLang).map((p) => p.cluster));
@@ -55,7 +58,7 @@ export function selectSample({ entered, home, critical = [], candidates = [], no
       .filter((p) => p.type !== 'home' && (p.lang === mainLang || !mainClusters.has(p.cluster)))
       .filter((p) => mandatoryKind(new URL(p.url).pathname) === kind || mandatoryKind(linkTexts[p.url] ?? '') === kind)
       .sort((a, b) => a.rest.length - b.rest.length || a.url.localeCompare(b.url));
-    if (!matches.length) continue;
+    if (!matches.length) { missing.push(kind); continue; }
     const present = [...sample.values()].find((s) => matches.some((m) => urlKey(m.url) === urlKey(s.url)));
     if (present) { add(present.url, 'mandatory', kind); continue; }
     if (!room()) { skipped.push({ url: matches[0].url, code: 'max-pages' }); continue; }
@@ -67,11 +70,16 @@ export function selectSample({ entered, home, critical = [], candidates = [], no
   }
 
   // 6. The rest at random, with a fixed seed.
-  const rest = seededShuffle(described.filter((p) => !has(p.url) && p.type !== 'home' && (p.lang === mainLang || !mainClusters.has(p.cluster))).map((p) => p.url));
+  // Tag and category archives weigh less than content pages.
+  const rest = seededWeightedOrder(
+    described
+      .filter((p) => !has(p.url) && p.type !== 'home' && (p.lang === mainLang || !mainClusters.has(p.cluster)))
+      .map((p) => ({ value: p.url, weight: isArchiveType(p.type) ? ARCHIVE_WEIGHT : 1 })),
+  );
   for (const url of rest) {
     if (!room()) break;
     add(url, 'random');
   }
 
-  return { pages: [...sample.values()], skipped, languages: [...languages], candidates: described };
+  return { pages: [...sample.values()], skipped, missing, languages: [...languages], candidates: described };
 }

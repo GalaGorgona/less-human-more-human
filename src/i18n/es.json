@@ -91,7 +91,7 @@
   "reason.entered": "URL introducida",
   "reason.home": "página de inicio",
   "reason.language-home": "página de inicio del idioma \"{lang}\"",
-  "reason.critical": "página del camino crítico",
+  "reason.critical": "página del camino crítico, paso {step}",
   "reason.template": "tipo de página: {type}",
   "reason.mandatory.contact": "página de contacto",
   "reason.mandatory.legal": "aviso legal o privacidad",
@@ -105,7 +105,7 @@
   "warn.sitemap-failed": "No se pudo leer el sitemap {url} ({detail}).",
   "warn.sitemap-too-deep": "El índice de sitemaps {url} está demasiado anidado; no se ha seguido.",
   "warn.links-failed": "No se pudieron leer los enlaces del menú y del pie ({detail}).",
-  "warn.flat-urls": "Casi todas las URLs están en la raíz de la web, así que la mayoría cuentan como páginas sueltas y la muestra no puede distinguir tipos de página.",
+  "warn.flat-urls": "Las páginas con un solo nivel de ruta son el grupo más grande de esta web, así que la muestra no puede distinguir tipos de página y depende más del azar.",
   "warn.languages-no-hreflang": "Se han encontrado varios idiomas ({detail}) pero el sitemap no tiene enlaces hreflang: no se pueden emparejar las traducciones de una misma página, así que algunas pueden contar como tipos de página distintos.",
   "warn.not-found-soft": "La URL inventada respondió con HTTP 200 en vez de 404: la web no avisa correctamente de las páginas que no existen.",
   "cli.page_findings_one": "1 hallazgo ({breakdown})",
@@ -116,5 +116,9 @@
   "cli.duration_min": "{m} min {s} s",
   "cli.duration_s": "{s} s",
   "cli.time_summary": "Tiempo real: {actual} (primera estimación: {estimated}).",
-  "warn.no-menu-links": "No se han encontrado enlaces utilizables en la cabecera, el nav o el pie (la web puede no tener elemento nav), así que se han usado los enlaces de toda la página de inicio."
+  "warn.no-menu-links": "No se han encontrado enlaces utilizables en la cabecera, el nav o el pie (la web puede no tener elemento nav), así que se han usado los enlaces de toda la página de inicio.",
+  "warn.mandatory-missing.contact": "No se ha encontrado una página de contacto entre las URLs de la web.",
+  "warn.mandatory-missing.legal": "No se ha encontrado una página de aviso legal, privacidad o cookies entre las URLs de la web.",
+  "warn.mandatory-missing.accessibility": "No se ha encontrado una página de declaración de accesibilidad entre las URLs de la web. El informe lo recogerá en \"Lo que no se ha auditado\" (apartado 7.10 de CLAUDE.md).",
+  "warn.mandatory-missing.search": "No se ha encontrado una página de búsqueda entre las URLs de la web."
 }

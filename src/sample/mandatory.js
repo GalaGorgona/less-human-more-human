@@ -4,7 +4,7 @@ export const MANDATORY_KINDS = ['contact', 'legal', 'accessibility', 'search'];
 
 const TOKENS = {
   contact: ['contact', 'contacto', 'contacte', 'contatti', 'contattaci', 'contactez', 'kontakt'],
-  legal: ['legal', 'avisolegal', 'legali', 'legale', 'privacy', 'privacidad', 'privacitat', 'terms', 'imprint', 'impressum'],
+  legal: ['legal', 'avisolegal', 'legali', 'legale', 'privacy', 'privacidad', 'privacitat', 'cookies', 'cookie', 'terms', 'imprint', 'impressum'],
   accessibility: ['accessibility', 'accesibilidad', 'accessibilitat', 'accessibilita', 'accessibilite', 'barrierefreiheit'],
   search: ['search', 'buscar', 'buscador', 'busqueda', 'cerca', 'cercador', 'ricerca', 'recherche', 'suche'],
 };

@@ -120,13 +120,15 @@ Cada página se analiza con cada viewport pedido. No se usa un user-agent con un
 Basada en la metodología WCAG-EM del W3C. Analizar las 20 primeras URLs del sitemap no es representativo: suelen ser páginas del mismo tipo. La muestra se construye así, hasta llegar a `--max-pages`:
 1. La página de inicio.
 2. Las páginas del camino crítico (`--critical`), siempre incluidas.
-3. Una página por cada tipo de plantilla detectado. En la v0.1 el tipo se deduce solo del patrón de la URL: el primer segmento cuando hay al menos dos niveles (`/blog/*`, `/habitaciones/*`, `/producto/*`). Las páginas de un solo nivel (`/contacto`, `/nosotros`) cuentan como "páginas sueltas". Con URLs planas (todo en la raíz) casi todo saldrá como "páginas sueltas". La huella de la estructura del HTML para distinguir plantillas queda para la v0.2.
+3. Una página por cada tipo de plantilla detectado. En la v0.1 el tipo se deduce solo del patrón de la URL: el primer segmento cuando hay al menos dos niveles (`/blog/*`, `/habitaciones/*`, `/producto/*`). Las páginas de un solo nivel (`/contacto`, `/nosotros`) cuentan como "páginas sueltas". Con URLs planas (todo en la raíz) casi todo saldrá como "páginas sueltas"; la herramienta avisa cuando las "páginas sueltas" son el grupo más grande de la web. La huella de la estructura del HTML para distinguir plantillas queda para la v0.2.
 4. Páginas obligatorias si existen: contacto, aviso legal, declaración de accesibilidad, búsqueda (se buscan por patrones en español, inglés, catalán e italiano) y 404 (se pide una URL inventada del mismo dominio).
-5. El resto, elegidas al azar entre las que quedan, con una semilla fija para que el análisis se pueda repetir.
+5. El resto, elegidas al azar entre las que quedan, con una semilla fija para que el análisis se pueda repetir. Los archivos de etiquetas y categorías (`tag`, `category`, `autor` y similares) pesan menos en el azar (un cuarto) para preferir páginas de contenido.
 
 La URL introducida y las del camino crítico entran siempre, aunque superen `--max-pages`.
 
 Reglas de la muestra:
+- **Páginas obligatorias que faltan:** si no se encuentra una (contacto, legal con avisos de cookies o privacidad, accesibilidad, búsqueda), el terminal y el informe lo avisan siempre. La falta de una página de declaración de accesibilidad se conecta con el apartado 7.10 ("Lo que no se ha auditado").
+- **Camino crítico:** las páginas de `--critical` se guardan en el JSON en el orden dado (`sample.process`, y `processStep` en cada página) para presentarlas como un proceso (apartado 5.2).
 - **Normalización:** antes de elegir, las URLs se normalizan (barra final, http y https, `www.`, parámetros de seguimiento como `utm_*` o `fbclid`, anclas). Si una URL redirige a otra que ya está en la muestra, no cuenta dos veces.
 - **Filtro:** solo páginas HTML del mismo dominio. Los PDF y otros documentos no se analizan; se guardan en una lista aparte (apartado 7.10).
 - **Webs multilingües:** si las URLs llevan prefijo de idioma (`/es/`, `/en/`), la muestra se construye sobre el idioma de la URL introducida y de los demás entra solo la página de inicio. Las páginas de otros idiomas solo entran si no tienen equivalente en el idioma principal. Dos páginas son la misma plantilla si el sitemap las enlaza con `hreflang` o si coinciden al quitar el prefijo. Sin `hreflang`, `/es/habitaciones/x` y `/en/rooms/x` cuentan como tipos distintos y el informe lo avisa.
@@ -324,7 +326,7 @@ Completan la cobertura. Casi todos son manuales y muchos solo aplican si existe 
 Se lista en el informe para que nadie lo dé por revisado:
 - **Contenido de terceros:** motores de reserva, pasarelas de pago, chats, mapas, widgets de reseñas. Se detectan por iframes y scripts de dominios externos. El informe avisa de que forman parte de la experiencia del usuario y de que su accesibilidad también cuenta, aunque la corrección dependa del proveedor.
 - **Documentos enlazados:** PDF, Word y otros. Se listan con su página de origen.
-- **Declaración de accesibilidad:** si hay un enlace a una página de accesibilidad (por texto o URL) y si incluye una forma de contacto para comunicar problemas. Se informa de si existe, no de si su contenido es correcto.
+- **Declaración de accesibilidad:** si hay un enlace a una página de accesibilidad (por texto o URL) y si incluye una forma de contacto para comunicar problemas. Se informa de si existe, no de si su contenido es correcto. Si al elegir la muestra no se encontró ninguna página de accesibilidad entre las URLs (apartado 5.1), se indica aquí.
 
 ---
 
@@ -496,6 +498,7 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 
 - Avanzar por partes y no pasar a la siguiente hasta que la anterior funcione y tenga pruebas.
 - Un commit por cada cambio que funcione, con un mensaje claro en inglés y en imperativo ("Add template detection").
+- Después de cada commit, push.
 - No añadir dependencias sin explicar por qué.
 - No subir nunca archivos `.env`, claves ni informes de webs de clientes.
 - Si una decisión no está en este documento, preguntar antes de inventarla.
@@ -510,3 +513,7 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 - **Umbral de plantilla:** 80% de las páginas, global o por tipo de página, con un mínimo de 3 páginas (apartado 6.3).
 - **`robots.txt`:** se ignoran los `Disallow` por defecto y se respetan con `--respect-robots`. El README advierte: usar solo en webs sobre las que se tiene permiso para auditar.
 - **Tipo de plantilla en la v0.1:** solo por patrón de URL; la huella de la estructura HTML queda para la v0.2.
+
+### Pendiente de probar
+
+- Una web multilingüe real. Las pruebas de la fase 3 usan webs locales con y sin `hreflang`; falta comprobar el emparejamiento de idiomas, las homes por idioma y el aviso de `hreflang` ausente en una web real.

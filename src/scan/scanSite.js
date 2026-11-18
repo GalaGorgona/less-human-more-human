@@ -6,6 +6,7 @@ import { AXE_VERSION, scanInViewport } from './scanPage.js';
 import { discoverSitemap, fetchRobots, cleanEntries, cleanLinks, harvestMenuLinks, isAllowedByRobots } from './discover.js';
 import { normalizeUrl, sameSite, urlKey } from '../sample/urls.js';
 import { selectSample } from '../sample/select.js';
+import { isFlatSite } from '../sample/templates.js';
 import { SAMPLE_SEED } from '../sample/rng.js';
 
 export const CONCURRENCY = 2; // few pages at a time: be kind to the site
@@ -42,7 +43,7 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
   const warnings = [];
   const sample = {
     mode, sitemapFound: false, sitemaps: [], robots: respectRobots ? 'respected' : 'ignored',
-    seed: SAMPLE_SEED, maxPages, languages: [], pages: [], skipped: [], documents: [], warnings, candidates: 0,
+    seed: SAMPLE_SEED, maxPages, languages: [], pages: [], process: [], skipped: [], documents: [], warnings, candidates: 0,
   };
 
   if (mode === 'page') {
@@ -110,11 +111,16 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
     entered, home, critical: criticalUrls, candidates, notFound: normalizeUrl(origin + NOT_FOUND_PATH), maxPages, linkTexts,
   });
   sample.pages = chosen.pages;
+  // The critical path pages, in the order given, as one process (CLAUDE.md, section 5.2).
+  sample.process = chosen.pages
+    .map((p) => ({ url: p.url, step: Number(p.reasons.find((r) => r.code === 'critical')?.detail) }))
+    .filter((p) => p.step)
+    .sort((a, b) => a.step - b.step);
   sample.skipped.push(...chosen.skipped);
   sample.languages = chosen.languages;
 
-  const flat = chosen.candidates.filter((c) => c.type === 'single').length;
-  if (chosen.candidates.length >= 5 && flat / chosen.candidates.length >= 0.8) warnings.push({ code: 'flat-urls' });
+  for (const kind of chosen.missing) warnings.push({ code: 'mandatory-missing', detail: kind });
+  if (isFlatSite(chosen.candidates)) warnings.push({ code: 'flat-urls' });
   if (chosen.languages.length && !candidates.some((c) => c.alternates.length)) {
     warnings.push({ code: 'languages-no-hreflang', detail: chosen.languages.join(', ') });
   }
@@ -124,7 +130,8 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
 // Analyses the pages of a plan, a few at a time. A failing page is recorded and the rest go on.
 export async function analysePages({ browser, sample, viewports, onPageDone = () => {} }) {
   const claims = new Map(sample.pages.map((p, i) => [urlKey(p.url), i]));
-  const pages = sample.pages.map((p) => ({ url: p.url, reasons: p.reasons, results: [] }));
+  const stepOf = (p) => Number(p.reasons.find((r) => r.code === 'critical')?.detail) || undefined;
+  const pages = sample.pages.map((p) => ({ url: p.url, reasons: p.reasons, ...(stepOf(p) && { processStep: stepOf(p) }), results: [] }));
   let next = 0;
   let done = 0;
   const started = Date.now();

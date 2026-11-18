@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeUrl, urlKey, sameSite, classifyUrl } from '../src/sample/urls.js';
 import { mandatoryKind } from '../src/sample/mandatory.js';
-import { describePages, templateType, detectLanguages } from '../src/sample/templates.js';
-import { seededShuffle } from '../src/sample/rng.js';
+import { describePages, templateType, detectLanguages, isArchiveType, isFlatSite } from '../src/sample/templates.js';
+import { seededShuffle, seededWeightedOrder } from '../src/sample/rng.js';
 import { selectSample } from '../src/sample/select.js';
 
 const B = 'https://example.test';
@@ -79,7 +79,7 @@ test('sample follows section 5.1: entered, home, critical, one per type, mandato
   });
   assert.deepEqual(reasonsOf(s, '/blog/a'), ['entered', 'template:blog/*']);
   assert.deepEqual(reasonsOf(s, '/'), ['home']);
-  assert.deepEqual(reasonsOf(s, '/habitaciones/suite'), ['critical', 'template:habitaciones/*']);
+  assert.deepEqual(reasonsOf(s, '/habitaciones/suite'), ['critical:1', 'template:habitaciones/*']);
   assert.ok(reasonsOf(s, '/contacto').includes('mandatory:contact'));
   assert.ok(reasonsOf(s, '/aviso-legal').includes('mandatory:legal'));
   assert.ok(reasonsOf(s, '/buscar').includes('mandatory:search'));
@@ -132,4 +132,54 @@ test('time left is recalculated from the pages already done', async () => {
   assert.equal(remainingSeconds(20, 4, 10), 30);
   assert.equal(remainingSeconds(60, 10, 10), null, 'nothing left');
   assert.equal(estimateSeconds(20, 2), 120);
+});
+
+test('cookies and privacy pages count as legal pages', () => {
+  assert.equal(mandatoryKind('/politica-de-cookies'), 'legal');
+  assert.equal(mandatoryKind('/privacy-policy'), 'legal');
+  assert.equal(mandatoryKind('/politica-de-privacidad'), 'legal');
+});
+
+test('reports the mandatory pages that were not found', () => {
+  const s = selectSample({ entered: B + '/', home: B + '/', candidates: urls(['/contacto', '/blog/a']), maxPages: 20 });
+  assert.deepEqual(s.missing, ['legal', 'accessibility', 'search']);
+  const all = selectSample({ entered: B + '/', home: B + '/', candidates: urls(['/contacto', '/cookies', '/accesibilidad', '/buscar']), maxPages: 20 });
+  assert.deepEqual(all.missing, []);
+});
+
+test('critical path pages keep their order as steps of one process', () => {
+  const s = selectSample({
+    entered: B + '/', home: B + '/', critical: [B + '/pago', B + '/reservar', B + '/pago', B + '/confirmacion'],
+    candidates: urls(['/blog/a']), maxPages: 20,
+  });
+  const steps = s.pages.flatMap((p) => p.reasons.filter((r) => r.code === 'critical').map((r) => [r.detail, p.url.replace(B, '')]));
+  assert.deepEqual(steps, [['1', '/pago'], ['2', '/reservar'], ['3', '/confirmacion']]);
+});
+
+test('archives (tags, categories) are recognised as such', () => {
+  for (const t of ['tag/*', 'category/*', 'categoria/*', 'etiqueta/*', 'portfolio-category/*', 'portfolio_tag/*', 'author/*']) assert.ok(isArchiveType(t), t);
+  for (const t of ['blog/*', 'portfolio_page/*', 'single', 'home', 'tags']) assert.ok(!isArchiveType(t), t);
+});
+
+test('random picks prefer content pages over tag and category archives', () => {
+  let content = 0;
+  let archive = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const first = seededWeightedOrder([{ value: 'tag', weight: 0.25 }, { value: 'post', weight: 1 }], seed)[0];
+    if (first === 'post') content++; else archive++;
+  }
+  assert.ok(content > archive * 2, `content ${content} vs archive ${archive}`);
+  assert.deepEqual(seededWeightedOrder([{ value: 'a', weight: 1 }, { value: 'b', weight: 0.25 }], 7), seededWeightedOrder([{ value: 'b', weight: 0.25 }, { value: 'a', weight: 1 }], 7));
+  const SITE2 = [...Array.from({ length: 10 }, (_, i) => `/tag/t${i}`), ...Array.from({ length: 10 }, (_, i) => `/blog/p${i}`)];
+  const s = selectSample({ entered: B + '/', home: B + '/', candidates: urls(SITE2), maxPages: 8 });
+  const randoms = s.pages.filter((p) => p.reasons.every((r) => r.code === 'random')).map((p) => p.url);
+  assert.ok(randoms.filter((u) => u.includes('/blog/')).length >= randoms.filter((u) => u.includes('/tag/')).length);
+});
+
+test('the flat-site warning fires when single-level pages are the biggest group', () => {
+  const flat = describePages(urls(['/a', '/b', '/c', '/d', '/blog/x', '/blog/y'])).pages;
+  assert.equal(isFlatSite(flat), true, '4 single pages beat 2 blog pages');
+  const mixed = describePages(urls(['/a', '/b', '/blog/x', '/blog/y', '/blog/z', '/tag/q'])).pages;
+  assert.equal(isFlatSite(mixed), false);
+  assert.equal(isFlatSite(describePages(urls(['/a', '/b'])).pages), false, 'too few pages to tell');
 });

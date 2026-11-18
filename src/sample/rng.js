@@ -22,3 +22,14 @@ export function seededShuffle(items, seed = SAMPLE_SEED) {
   }
   return list;
 }
+
+// Random order where heavier items tend to come first (Efraimidis-Spirakis), repeatable with the seed.
+// items: [{ value, weight }]. Returns the values.
+export function seededWeightedOrder(items, seed = SAMPLE_SEED) {
+  const rng = mulberry32(seed);
+  return [...items]
+    .sort((a, b) => String(a.value).localeCompare(String(b.value)))
+    .map((item) => ({ value: item.value, key: -Math.log(1 - rng()) / item.weight }))
+    .sort((a, b) => a.key - b.key)
+    .map((x) => x.value);
+}

@@ -91,7 +91,7 @@
   "reason.entered": "URL you entered",
   "reason.home": "home page",
   "reason.language-home": "home page of the language \"{lang}\"",
-  "reason.critical": "critical path page",
+  "reason.critical": "critical path page, step {step}",
   "reason.template": "page type: {type}",
   "reason.mandatory.contact": "contact page",
   "reason.mandatory.legal": "legal notice or privacy page",
@@ -105,7 +105,7 @@
   "warn.sitemap-failed": "The sitemap {url} could not be read ({detail}).",
   "warn.sitemap-too-deep": "The sitemap index {url} is nested too deeply; it was not followed.",
   "warn.links-failed": "The menu and footer links could not be read ({detail}).",
-  "warn.flat-urls": "Almost all URLs are at the root of the site, so most pages count as standalone pages and the sample cannot tell page types apart.",
+  "warn.flat-urls": "Pages with a single path level are the biggest group on this site, so the sample cannot tell page types apart and it relies more on random picks.",
   "warn.languages-no-hreflang": "Several languages found ({detail}) but no hreflang links in the sitemap: translations of the same page cannot be matched, so some may count as different page types.",
   "warn.not-found-soft": "The made-up URL answered with HTTP 200 instead of 404: the site does not report missing pages correctly.",
   "cli.page_findings_one": "1 finding ({breakdown})",
@@ -116,5 +116,9 @@
   "cli.duration_min": "{m} min {s} s",
   "cli.duration_s": "{s} s",
   "cli.time_summary": "Time taken: {actual} (first estimate: {estimated}).",
-  "warn.no-menu-links": "No usable links were found in the header, nav or footer (the site may have no nav element), so the links of the whole home page were used instead."
+  "warn.no-menu-links": "No usable links were found in the header, nav or footer (the site may have no nav element), so the links of the whole home page were used instead.",
+  "warn.mandatory-missing.contact": "No contact page was found among the URLs of the site.",
+  "warn.mandatory-missing.legal": "No legal notice, privacy or cookies page was found among the URLs of the site.",
+  "warn.mandatory-missing.accessibility": "No accessibility statement page was found among the URLs of the site. The report will list it under \"What has not been audited\" (CLAUDE.md, section 7.10).",
+  "warn.mandatory-missing.search": "No search page was found among the URLs of the site."
 }

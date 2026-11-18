@@ -58,6 +58,23 @@ test('default mode: sitemap, one page per type, mandatory pages, 404 and a faili
   assert.equal(sample.robots, 'ignored');
 });
 
+test('--critical keeps the pages in order as a process, and missing mandatory pages are warned', async () => {
+  const routes = {};
+  const s = await open(routes);
+  const b = s.base;
+  for (const p of ['/', '/reservar', '/pago', '/confirmacion']) routes[p] = page('P' + p);
+  routes['/sitemap.xml'] = urlset([`${b}/`, `${b}/reservar`, `${b}/pago`, `${b}/confirmacion`]);
+  const r = await run(b, ['--critical', `${b}/reservar,/pago,/confirmacion`]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.raw.sample.process.map((p) => [p.step, p.url.replace(b, '')]), [[1, '/reservar'], [2, '/pago'], [3, '/confirmacion']]);
+  assert.deepEqual(r.raw.pages.filter((p) => p.processStep).map((p) => p.processStep), [1, 2, 3]);
+  assert.match(r.stdout, /critical path page, step 2/);
+  for (const kind of ['contact', 'legal', 'accessibility', 'search']) {
+    assert.ok(r.raw.sample.warnings.some((w) => w.code === 'mandatory-missing' && w.detail === kind), kind);
+  }
+  assert.match(r.stdout, /No accessibility statement page was found/);
+});
+
 test('sitemap index (with a sitemap in robots.txt) and --max-pages', async () => {
   const routes = {};
   const s = await open(routes);

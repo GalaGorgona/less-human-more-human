@@ -60,3 +60,18 @@ export function describePages(entries) {
   for (const p of pages) p.cluster = find(p.key);
   return { pages, languages };
 }
+
+// Archive listings (tags, categories, authors...) rather than content pages.
+const ARCHIVE_SEGMENT = /^(tags?|etiquetas?|categor(y|ies|ia|ias)|author|autor|archives?|archivo|.*[-_](category|tag|categoria|etiqueta))$/i;
+export const isArchiveType = (type) => type.endsWith('/*') && ARCHIVE_SEGMENT.test(type.slice(0, -2).normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+
+// True when pages with one path level (/contacto, /mi-articulo) are the biggest group:
+// then the sample cannot tell page types apart (CLAUDE.md, section 5.1).
+export function isFlatSite(described, minPages = 5) {
+  const counts = new Map();
+  for (const p of described) if (p.type !== 'home') counts.set(p.type, (counts.get(p.type) ?? 0) + 1);
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  if (total < minPages) return false;
+  const single = counts.get('single') ?? 0;
+  return [...counts.entries()].every(([type, n]) => type === 'single' || n < single);
+}
