@@ -40,6 +40,7 @@ export async function run(argv) {
         out: { type: 'string', default: './lhmh-report' },
         viewport: { type: 'string', default: 'both' },
         lang: { type: 'string' },
+        depth: { type: 'string', default: 'full' },
       },
     });
   } catch (err) {
@@ -61,6 +62,7 @@ export async function run(argv) {
   } catch {
     return fail(t, t('cli.err.bad_viewport', { value: values.viewport }));
   }
+  if (!['full', 'quick'].includes(values.depth)) return fail(t, t('cli.err.bad_depth', { value: values.depth }));
   if (!/^[1-9]\d*$/.test(values['max-pages'])) return fail(t, t('cli.err.bad_max_pages', { value: values['max-pages'] }));
   const maxPages = Number(values['max-pages']);
   if (values.sitemap !== undefined && !isHttpUrl(values.sitemap)) return fail(t, t('cli.err.bad_sitemap', { value: values.sitemap }));
@@ -82,33 +84,41 @@ export async function run(argv) {
   }
 
   const mode = values.page ? 'page' : values.urls !== undefined ? 'urls' : 'site';
+  const outDir = path.resolve(values.out);
+  await mkdir(outDir, { recursive: true });
   console.log(t('cli.analysing', { url }));
   const data = await scanSite({
     url,
     mode,
+    depth: values.depth,
+    outDir,
     viewports,
     maxPages,
     critical,
     sitemapUrl: values.sitemap,
     urlsList,
     respectRobots: values['respect-robots'],
-    onPlan: (sample) => console.log(formatPlan(sample, viewports, t) + '\n'),
+    onPlan: (sample) => console.log(formatPlan(sample, viewports, t, values.depth) + '\n'),
+    onAssistPhase: (phase, count) => console.log('\n' + t(`cli.assist_phase_${phase}`, { count })),
     onPageDone: (done, total, page, info) => {
       if (total > 1) console.log(progressLine(done, total, page, info, t));
     },
   });
   const analysis = analyse(data);
 
-  const outDir = path.resolve(values.out);
-  await mkdir(outDir, { recursive: true });
   const rawFile = path.join(outDir, 'raw-results.json');
+  const listsFile = path.join(outDir, 'review-lists.json');
   const findingsFile = path.join(outDir, 'findings.json');
-  await writeFile(rawFile, JSON.stringify(data, null, 2));
-  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, summary: analysis.summary, startHere: analysis.startHere, findings: analysis.findings, components: analysis.components.byPage, cookieBanner: analysis.cookieBanner, manual: analysis.manual }, null, 2));
+  // The lists to review (images, links, headings) go in their own file, not in the raw results.
+  const lists = Object.fromEntries(data.pages.map((p) => [p.url, p.results.find((r) => r.lists)?.lists]).filter(([, l]) => l));
+  await writeFile(rawFile, JSON.stringify(data, (key, value) => (key === 'lists' ? undefined : value), 2));
+  await writeFile(listsFile, JSON.stringify(lists, null, 2));
+  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, summary: analysis.summary, startHere: analysis.startHere, findings: analysis.findings, depth: data.depth, components: analysis.components.byPage, cookieBanner: analysis.cookieBanner, assist: data.assist, manual: analysis.manual }, null, 2));
 
   console.log(formatSummary(data, analysis, t));
   console.log(`\n${t('cli.raw_saved', { file: rawFile })}`);
   console.log(t('cli.findings_saved', { file: findingsFile }));
+  console.log(t('cli.lists_saved', { file: listsFile }));
   const analysed = data.pages.filter((p) => !p.skipped);
   const allFailed = analysed.length === 0 || analysed.every((p) => p.results.every((r) => r.error));
   return allFailed ? 1 : 0;

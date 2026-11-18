@@ -1,5 +1,5 @@
 {
-  "cli.usage": "Usage: less-human-more-human <url> [--page] [--sitemap <url>] [--urls <file>] [--max-pages <n>] [--critical <urls>] [--respect-robots] [--out <folder>] [--viewport mobile|desktop|both] [--lang es|en]",
+  "cli.usage": "Usage: less-human-more-human <url> [--page] [--sitemap <url>] [--urls <file>] [--max-pages <n>] [--critical <urls>] [--respect-robots] [--out <folder>] [--viewport mobile|desktop|both] [--depth quick|full] [--lang es|en]",
   "cli.error": "Error: {message}",
   "cli.err.bad_options": "{detail}",
   "cli.err.one_url": "Give exactly one URL.",
@@ -353,5 +353,25 @@
   "cli.cookie_none": "Warning: no cookie banner was found, or it could not be recognised. If the site has one, check it by hand.",
   "cli.cookie_found": "Cookie banner: found on {pages} of {total} pages ({platform}).",
   "cli.cookie_generic": "recognised by its signals",
-  "cli.cookie_details": "It covers a big part of the screen on {covers} pages, it is first in the tab order on {first} and it can be closed with the keyboard on {closable} (of {pages})."
+  "cli.cookie_details": "It covers a big part of the screen on {covers} pages, it is first in the tab order on {first} and it can be closed with the keyboard on {closable} (of {pages}).",
+  "cli.err.bad_depth": "Invalid depth \"{value}\". Use quick or full.",
+  "cli.depth_quick": "QUICK MODE: only the essential manual checks (keyboard, skip link, zoom and reflow, alternative texts, links, headings and forms). The Tab walk and the 320 px check run only on the home page and the critical path, with at most 100 key presses.",
+  "cli.manual_quick": "QUICK MODE: this list has only the {count} essential checks ({omitted} left out). Run without --depth quick for the full list.",
+  "cli.assist_phase_tab": "Assisted checks: walking {count} pages with Tab...",
+  "cli.assist_phase_reflow": "Assisted checks: opening {count} pages at 320 px...",
+  "cli.assist_header": "Assisted checks (the tool gathers evidence; you decide, and nothing is marked as passing):",
+  "cli.assist_line": "{name}: {verdict}{detail}",
+  "cli.assist_shots": "{count} screenshots saved in the screenshots folder.",
+  "cli.assist_shots_limit": "{count} more screenshots were not saved (limit reached).",
+  "cli.lists_saved": "Lists to review (images, links, headings) saved to {file}",
+  "assist.verdict.signs": "Signs of failure",
+  "assist.verdict.no-signs": "No signs, you confirm",
+  "assist.verdict.unable": "Could not be checked",
+  "assist.detail.signs_of_checked": "{signs} of {checked} pages",
+  "assist.detail.signs_pages": "{signs} pages",
+  "assist.detail.focus": "{invisible} elements without visible focus, {covered} hidden under fixed content",
+  "assist.detail.walked": "{pages} pages walked",
+  "assist.detail.images": "{flagged} of {images} images",
+  "assist.detail.links": "{generic} generic, {ambiguous} with the same text but different destination, {empty} without text",
+  "assist.detail.headings": "{skipped} level jumps, {empty} empty, {noh1} pages without h1"
 }

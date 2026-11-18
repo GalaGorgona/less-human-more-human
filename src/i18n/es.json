@@ -1,5 +1,5 @@
 {
-  "cli.usage": "Uso: less-human-more-human <url> [--page] [--sitemap <url>] [--urls <archivo>] [--max-pages <n>] [--critical <urls>] [--respect-robots] [--out <carpeta>] [--viewport mobile|desktop|both] [--lang es|en]",
+  "cli.usage": "Uso: less-human-more-human <url> [--page] [--sitemap <url>] [--urls <archivo>] [--max-pages <n>] [--critical <urls>] [--respect-robots] [--out <carpeta>] [--viewport mobile|desktop|both] [--depth quick|full] [--lang es|en]",
   "cli.error": "Error: {message}",
   "cli.err.bad_options": "{detail}",
   "cli.err.one_url": "Indica exactamente una URL.",
@@ -353,5 +353,25 @@
   "cli.cookie_none": "Aviso: no se encontró ningún banner de cookies, o no se pudo reconocer. Si la web tiene uno, compruébalo a mano.",
   "cli.cookie_found": "Banner de cookies: encontrado en {pages} de {total} páginas ({platform}).",
   "cli.cookie_generic": "reconocido por sus señales",
-  "cli.cookie_details": "Tapa buena parte de la pantalla en {covers} páginas, es lo primero en el orden de tabulación en {first} y se puede cerrar con el teclado en {closable} (de {pages})."
+  "cli.cookie_details": "Tapa buena parte de la pantalla en {covers} páginas, es lo primero en el orden de tabulación en {first} y se puede cerrar con el teclado en {closable} (de {pages}).",
+  "cli.err.bad_depth": "Profundidad no válida \"{value}\". Usa quick o full.",
+  "cli.depth_quick": "MODO RÁPIDO: solo las comprobaciones manuales esenciales (teclado, enlace de salto, zoom y reflujo, textos alternativos, enlaces, encabezados y formularios). El recorrido con Tab y la comprobación a 320 px solo se hacen en la página de inicio y en el camino crítico, con un máximo de 100 pulsaciones.",
+  "cli.manual_quick": "MODO RÁPIDO: esta lista solo tiene las {count} comprobaciones esenciales (se han dejado fuera {omitted}). Ejecuta sin --depth quick para ver la lista completa.",
+  "cli.assist_phase_tab": "Comprobaciones asistidas: recorriendo {count} páginas con Tab...",
+  "cli.assist_phase_reflow": "Comprobaciones asistidas: abriendo {count} páginas a 320 px...",
+  "cli.assist_header": "Comprobaciones asistidas (la herramienta reúne pruebas; decides tú, y nada se marca como correcto):",
+  "cli.assist_line": "{name}: {verdict}{detail}",
+  "cli.assist_shots": "{count} capturas guardadas en la carpeta screenshots.",
+  "cli.assist_shots_limit": "{count} capturas más no se guardaron (límite alcanzado).",
+  "cli.lists_saved": "Listas para revisar (imágenes, enlaces, encabezados) guardadas en {file}",
+  "assist.verdict.signs": "Indicios de fallo",
+  "assist.verdict.no-signs": "Sin indicios, confirma tú",
+  "assist.verdict.unable": "No se pudo comprobar",
+  "assist.detail.signs_of_checked": "{signs} de {checked} páginas",
+  "assist.detail.signs_pages": "{signs} páginas",
+  "assist.detail.focus": "{invisible} elementos sin foco visible, {covered} tapados por contenido fijo",
+  "assist.detail.walked": "{pages} páginas recorridas",
+  "assist.detail.images": "{flagged} de {images} imágenes",
+  "assist.detail.links": "{generic} genéricos, {ambiguous} con el mismo texto y destino distinto, {empty} sin texto",
+  "assist.detail.headings": "{skipped} saltos de nivel, {empty} vacíos, {noh1} páginas sin h1"
 }

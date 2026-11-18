@@ -69,3 +69,17 @@ export const MINUTES = {
 };
 // When the signal is there, the full check replaces the quick one.
 export const MINUTES_IF_PRESENT = { 'time-limit': { minutes: 6 }, 'process-review': { minutes: 12 }, 'cookie-banner': { minutes: 6 } };
+
+// Checks that the tool helps with (CLAUDE.md, 8.3): the mechanical part is done, so the person only needs to judge.
+// These minutes replace the ones above when the assisted check ran.
+export const MINUTES_ASSISTED = {
+  'kb-tab-walk': { minutes: 2, perPage: true },
+  'kb-no-traps': { minutes: 2 },
+  'kb-focus-visible': { minutes: 1.5, perPage: true },
+  'kb-no-context-change': { minutes: 1, perPage: true },
+  'kb-skip-link': { minutes: 1 },
+  'reflow-320': { minutes: 2, perPage: true },
+  'alt-quality': { minutes: 6 },
+  'link-purpose': { minutes: 4 },
+  'headings-outline': { minutes: 3 },
+};

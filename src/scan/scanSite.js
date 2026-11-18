@@ -8,18 +8,30 @@ import { normalizeUrl, sameSite, urlKey } from '../sample/urls.js';
 import { selectSample } from '../sample/select.js';
 import { describePages, isFlatSite, typeOfUrl } from '../sample/templates.js';
 import { SAMPLE_SEED } from '../sample/rng.js';
+import { runAssists } from '../assist/index.js';
+import { createShots } from '../assist/shots.js';
 
 export const CONCURRENCY = 2; // few pages at a time: be kind to the site
-const SECONDS_PER_PAGE_VIEWPORT = 6;
+const SECONDS_PER_PAGE_VIEWPORT = 7;
 export const MANY_URLS = 50;
 const NOT_FOUND_PATH = '/lhmh-no-existe-4f2a9c';
 
-export function estimateSeconds(pages, viewports) {
-  return (pages * viewports * SECONDS_PER_PAGE_VIEWPORT) / CONCURRENCY;
+// Time of the assisted checks (Tab walk, 320 px, lists): about 3 s per page for the 320 px check and 8 s (4 in quick mode)
+// per page of the walk, which only covers a few pages.
+export function assistSeconds(pages, depth) {
+  const quick = depth === 'quick';
+  const reflow = quick ? Math.min(pages, 3) : pages;
+  const walk = quick ? Math.min(pages, 3) : Math.min(pages, 8);
+  return (reflow * 3 + walk * (quick ? 4 : 8)) / CONCURRENCY + 5;
 }
 
-export function estimateMinutes(pages, viewports) {
-  return Math.max(1, Math.ceil(estimateSeconds(pages, viewports) / 60));
+// depth: 'full' or 'quick' to add the assisted checks to the estimate; leave it out for the page analysis alone.
+export function estimateSeconds(pages, viewports, depth = null) {
+  return (pages * viewports * SECONDS_PER_PAGE_VIEWPORT) / CONCURRENCY + (depth ? assistSeconds(pages, depth) : 0);
+}
+
+export function estimateMinutes(pages, viewports, depth = null) {
+  return Math.max(1, Math.ceil(estimateSeconds(pages, viewports, depth) / 60));
 }
 
 // Time left, from how long the pages done so far really took. Null until there is enough to go on.
@@ -132,7 +144,7 @@ export async function planScan({ browser, url, mode, maxPages, critical = [], si
 }
 
 // Analyses the pages of a plan, a few at a time. A failing page is recorded and the rest go on.
-export async function analysePages({ browser, sample, viewports, onPageDone = () => {} }) {
+export async function analysePages({ browser, sample, viewports, onPageDone = () => {}, shots = null }) {
   const claims = new Map(sample.pages.map((p, i) => [urlKey(p.url), i]));
   const stepOf = (p) => Number(p.reasons.find((r) => r.code === 'critical')?.detail) || undefined;
   const pages = sample.pages.map((p) => ({ url: p.url, type: p.type, reasons: p.reasons, ...(stepOf(p) && { processStep: stepOf(p) }), results: [] }));
@@ -151,7 +163,7 @@ export async function analysePages({ browser, sample, viewports, onPageDone = ()
         return claims.get(key) === index;
       };
       for (const viewport of viewports) {
-        const result = await scanInViewport(browser, page.url, viewport, { allowErrorStatus, shouldAnalyse });
+        const result = await scanInViewport(browser, page.url, viewport, { allowErrorStatus, shouldAnalyse, extractLists: viewport === viewports[0], shots });
         if (result.skipped) { page.skipped = result.skipped; break; }
         page.results.push(result);
       }
@@ -171,15 +183,17 @@ export async function analysePages({ browser, sample, viewports, onPageDone = ()
 }
 
 // Whole scan. `onPlan(sample)` runs before any page is analysed, `onPageDone` after each one.
-export async function scanSite({ url, viewports, onPlan = () => {}, onPageDone, ...options }) {
+export async function scanSite({ url, viewports, depth = 'full', outDir = null, onPlan = () => {}, onPageDone, onAssistPhase, ...options }) {
   const browser = await chromium.launch();
   try {
     const sample = await planScan({ browser, url, ...options });
     onPlan(sample);
     const startedAt = Date.now();
-    const pages = await analysePages({ browser, sample, viewports, onPageDone });
+    const shots = createShots({ dir: outDir });
+    const pages = await analysePages({ browser, sample, viewports, onPageDone, shots });
+    const assist = await runAssists({ browser, pages, sample, depth, shots, onPhase: onAssistPhase });
     const timing = {
-      estimatedSeconds: Math.round(estimateSeconds(sample.pages.length, viewports.length)),
+      estimatedSeconds: Math.round(estimateSeconds(sample.pages.length, viewports.length, depth)),
       actualSeconds: Math.round((Date.now() - startedAt) / 1000),
     };
     return {
@@ -191,9 +205,11 @@ export async function scanSite({ url, viewports, onPlan = () => {}, onPageDone, 
       axeVersion: AXE_VERSION,
       browser: `Chromium ${browser.version()}`,
       viewports,
+      depth,
       timing,
       sample: { ...sample, pages: sample.pages },
       pages,
+      assist,
     };
   } finally {
     await browser.close();

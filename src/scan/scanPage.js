@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { AXE_TAGS } from './axeConfig.js';
 import { VIEWPORTS, mobileUserAgent } from './viewports.js';
 import { probeComponents, COOKIE_PATTERNS } from './components.js';
+import { probeLists, analyseLists, addThumbnails, LIST_LIMITS } from '../assist/lists.js';
 
 const require = createRequire(import.meta.url);
 export const AXE_VERSION = require('axe-core/package.json').version;
@@ -99,7 +100,7 @@ function menuOutsideNavViolation({ nodes, hasSkipLink, hasLandmarks }) {
 // Scans one URL in one viewport. Never throws: failures are recorded in `error`.
 // allowErrorStatus: analyse the page even if it answers 404 (the made-up URL used to test the 404 page).
 // shouldAnalyse(finalUrl): false when the page redirected to one that is already in the sample.
-export async function scanInViewport(browser, url, name, { allowErrorStatus = false, shouldAnalyse = () => true } = {}) {
+export async function scanInViewport(browser, url, name, { allowErrorStatus = false, shouldAnalyse = () => true, extractLists = false, shots = null } = {}) {
   const options = { ...VIEWPORTS[name] };
   if (options.isMobile) options.userAgent = mobileUserAgent(browser.version());
   const context = await browser.newContext(options);
@@ -137,6 +138,14 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
       result.passes = axe.passes;
       result.inapplicable = axe.inapplicable;
       result.axeVersion = axe.testEngine?.version ?? null;
+      if (extractLists) {
+        const raw = await page.evaluate(probeLists, LIST_LIMITS).catch(() => null);
+        if (raw) {
+          const lists = analyseLists(raw);
+          if (shots) await addThumbnails(page, lists.images, shots).catch(() => {});
+          result.lists = lists;
+        }
+      }
       // Last, because pressing keys on the banner can change the page.
       if (components['cookie-banner']) Object.assign(components['cookie-banner'], await checkBannerKeyboard(page));
     })(), PAGE_TIMEOUT_MS);

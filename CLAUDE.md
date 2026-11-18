@@ -89,6 +89,7 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
 | `--out <carpeta>` | Dónde guardar el informe | `./lhmh-report` |
 | `--lang <es\|en>` | Idioma del informe y de los mensajes del terminal | El idioma del sistema si es español; si no, inglés |
 | `--viewport <mobile\|desktop\|both>` | Tamaño de pantalla del análisis | `both` |
+| `--depth <quick\|full>` | `quick`: solo comprobaciones esenciales y recorrido con Tab solo en inicio y camino crítico (apartado 8.3) | `full` |
 
 
 ---
@@ -447,7 +448,26 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 - **Atajos de una tecla:** no se detectan (`accesskey` no es lo que pide el criterio 2.1.4). Van siempre a "Comprueba si existe".
 - **Tiempo límite y proceso de reserva, compra o pago:** se detectan por señales poco fiables (texto de sesión que caduca, `meta refresh`, páginas de `--critical`, pagos). Con señal, la comprobación entra completa; sin señal, va a "Comprueba si existe".
 
-### 8.3 Cómo se arma la lista
+### 8.3 Comprobaciones asistidas
+
+**Regla general:** la herramienta reúne pruebas y señala indicios; nunca marca "Cumple". Cada comprobación asistida dice **"Indicios de fallo"**, **"Sin indicios, confirma tú"** o **"No se pudo comprobar"**, con las pruebas a la vista (elementos, capturas, listas). Que no haya indicios no significa que no haya fallo. Las comprobaciones asistidas llevan menos minutos estimados (`MINUTES_ASSISTED` en `src/manual/minutes.js`), porque la persona parte de las pruebas y no de cero.
+
+1. **Ventana estrecha (320 px)** (1.4.10): viewport de 320×568 en todas las páginas de la muestra; indicios si hay scroll horizontal. Lista los elementos más externos que se salen (salvo tablas, imágenes, vídeo, iframes, canvas, `pre` y svg) y guarda una captura con ellos marcados.
+2. **Recorrido con Tab** (solo escritorio en la v0.1): página de inicio, camino crítico y una página por tipo de plantilla, hasta 200 pulsaciones. Detecta:
+   - **Trampa de teclado** (2.1.2): un ciclo repetido de hasta 12 elementos al menos 3 vueltas (los ciclos de un modal no cuentan).
+   - **Foco invisible** (2.4.7): captura del elemento con y sin foco y comparación de píxeles; si no cambia nada, indicio. Método y margen: una captura recortada (elemento + 16 px), tolerancia de 24 por canal y umbral de `max(8 píxeles, 0,4 % del área)`, con una segunda captura para medir el ruido. Se clasifica en *invisible* (sin cambio), *débil* (cambió el estilo pero apenas se ve) e *inconcluso* (ruido, tamaño, animaciones). Solo se hacen capturas de los pasos con indicios. Margen de error: puede fallar con indicadores sutiles (cambios de color mínimos) y con animaciones.
+   - **Foco tapado** (2.4.11): el elemento con foco queda tapado por contenido fijo o pegajoso (`fixed`/`sticky`) en todos sus puntos visibles. Un elemento sin tamaño no se evalúa.
+   - **Cambio de contexto** (3.2.1): la URL cambia o se abre una ventana al recibir el foco.
+3. **Enlace para saltar al contenido** (2.4.1): el primer Tab llega a un enlace interno con texto de salto, el destino existe y es visible, y Intro más Tab acaba en el destino o después.
+4. **Listas por página** (se guardan en `review-lists.json`): imágenes con alt y miniatura (falta, nombre de archivo, genérico, largo, repetido); enlaces con texto y destino (genéricos como "leer más", "aquí", "click"; mismo texto con destinos distintos; sin texto); esquema de encabezados (saltos de nivel, vacíos, páginas sin `h1`).
+
+**Capturas:** se guardan en la carpeta `screenshots/` (y las miniaturas en `images/`) junto al informe, con tamaño razonable y un límite de 60 capturas; lo que no cabe se cuenta y se avisa.
+
+**`--depth quick|full`** (por defecto `full`): `quick` solo ofrece las comprobaciones esenciales (teclado, enlace de salto, zoom y reflujo, textos alternativos, enlaces, encabezados y formularios), recorre con Tab y analiza el reflujo solo en la página de inicio y el camino crítico (máximo 100 pulsaciones) y lo indica claramente en la salida.
+
+**Para la v0.2:** un recorrido corto con Tab a 320 px centrado en el menú (si se llega a él, si se abre con Intro, si el foco entra), porque al 400 % de zoom en escritorio la web pasa a su versión móvil y las personas que usan teclado se encuentran con el menú hamburguesa; y simular el modo de contraste forzado y el movimiento reducido con capturas comparadas.
+
+### 8.4 Cómo se arma la lista
 
 - **Grupos:** teclado, zoom y reflujo, contenido, lector de pantalla, móvil, pantalla y movimiento, coherencia, más comprobaciones (criterios que no cubre ninguna otra, como 1.3.3, 1.4.5, 2.3.1, 2.4.5, 2.5.2 y el contraste no textual), "por lo que se ha detectado", "Comprueba si existe" y "Axe no pudo decidir".
 - **Comprueba si existe:** comprobaciones de 1 o 2 minutos cada una, para lo que no se puede detectar con fiabilidad (atajos de una tecla, subtítulos en directo, activación por movimiento, y tiempo límite y proceso de pago cuando no hay señal).

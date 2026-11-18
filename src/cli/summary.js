@@ -50,7 +50,7 @@ export function progressLine(done, total, page, info, t) {
 }
 
 // What is shown before any page is analysed: where the pages came from, warnings and the estimate.
-export function formatPlan(sample, viewports, t) {
+export function formatPlan(sample, viewports, t, depth = 'full') {
   const lines = [];
   if (sample.mode === 'site') {
     lines.push(sample.sitemapFound
@@ -68,7 +68,8 @@ export function formatPlan(sample, viewports, t) {
     lines.push(w.code === 'mandatory-missing' ? t(`warn.mandatory-missing.${w.detail}`) : t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
   }
   const labels = viewports.map((v) => viewportLabel(v, t)).join(t('cli.viewports_sep'));
-  lines.push(t.plural('cli.plan', sample.pages.length, { viewports: labels, minutes: estimateMinutes(sample.pages.length, viewports.length) }));
+  lines.push(t.plural('cli.plan', sample.pages.length, { viewports: labels, minutes: estimateMinutes(sample.pages.length, viewports.length, depth) }));
+  if (depth === 'quick') lines.push(t('cli.depth_quick'));
   if (sample.mode === 'urls' && sample.pages.length > MANY_URLS) lines.push(t('cli.plan_many'));
   return lines.join('\n');
 }
@@ -131,11 +132,44 @@ function minutesText(total, t) {
 }
 
 // The manual checks and the components found, short: the full list is in findings.json.
-export function manualLines(analysis, t) {
+// Detail of an assisted check for the terminal, from its evidence: [key, values].
+function assistDetail(id, e) {
+  switch (id) {
+    case 'reflow-320': case 'kb-skip-link': return ['signs_of_checked', { signs: e.signs, checked: e.checked }];
+    case 'kb-no-traps': case 'kb-no-context-change': return ['signs_pages', { signs: e.signs }];
+    case 'kb-focus-visible': return ['focus', { invisible: e.invisibleCount, covered: e.coveredCount }];
+    case 'kb-tab-walk': return ['walked', { pages: e.checked }];
+    case 'alt-quality': return ['images', { flagged: e.flagged, images: e.images }];
+    case 'link-purpose': return ['links', { generic: e.generic, ambiguous: e.ambiguous, empty: e.empty }];
+    case 'headings-outline': return ['headings', { skipped: e.skipped, empty: e.empty, noh1: e.pagesWithoutH1Count }];
+    default: return null;
+  }
+}
+
+// The assisted checks: what the tool found, with the verdict. It never says that something passes.
+export function assistedLines(manual, data, t) {
+  const assisted = manual.checks.filter((c) => c.assist);
+  if (!assisted.length) return [];
+  const lines = ['  ' + t('cli.assist_header')];
+  for (const c of assisted) {
+    const detail = assistDetail(c.id, c.assist.evidence);
+    const text = detail && c.assist.verdict === 'signs' ? ` (${t(`assist.detail.${detail[0]}`, detail[1])})` : '';
+    lines.push(`    - ${t('cli.assist_line', { name: t(`manual.${c.id}.name`), verdict: t(`assist.verdict.${c.assist.verdict}`), detail: text })}`);
+  }
+  const shots = data?.assist?.screenshots ?? 0;
+  if (shots) lines.push('    ' + t('cli.assist_shots', { count: shots }));
+  if (data?.assist?.screenshotsSkipped) lines.push('    ' + t('cli.assist_shots_limit', { count: data.assist.screenshotsSkipped }));
+  return lines;
+}
+
+export function manualLines(analysis, t, data = null) {
   const { manual, components } = analysis;
-  const lines = ['', t('cli.manual_header', { count: manual.checks.length, time: minutesText(manual.totalMinutes, t) })];
+  const lines = [''];
+  if (manual.depth === 'quick') lines.push(t('cli.manual_quick', { count: manual.checks.length, omitted: manual.omitted }));
+  lines.push(t('cli.manual_header', { count: manual.checks.length, time: minutesText(manual.totalMinutes, t) }));
   const fixed = ['keyboard', 'zoom', 'content', 'screenreader', 'mobile', 'display', 'consistency', 'more'].filter((g) => manual.byGroup[g]);
   lines.push('  ' + t('cli.manual_groups', { groups: fixed.map((g) => `${t(`manual.group.${g}`)} ${manual.byGroup[g]}`).join(' · ') }));
+  lines.push(...assistedLines(manual, data, t));
   const detected = manual.checks.filter((c) => c.group === 'component');
   if (detected.length) {
     lines.push('  ' + t('cli.manual_detected_header'));
@@ -199,7 +233,7 @@ export function formatSummary(data, analysis, t) {
     lines.push('', t('cli.start_header'));
     startHere.forEach((f, i) => lines.push(...findingLines(i + 1, f, t)));
   }
-  if (analysis.manual) lines.push(...manualLines(analysis, t));
+  if (analysis.manual) lines.push(...manualLines(analysis, t, data));
   if (data.timing) {
     lines.push('', t('cli.time_summary', { actual: durationText(data.timing.actualSeconds, t), estimated: durationText(data.timing.estimatedSeconds, t) }));
   }

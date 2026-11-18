@@ -1,6 +1,7 @@
 // Builds the list of manual checks for a website from what was found (CLAUDE.md, section 8).
 import { CHECKS, GROUPS } from './checks.js';
-import { MINUTES, MINUTES_IF_PRESENT, DEFAULT_MINUTES } from './minutes.js';
+import { MINUTES, MINUTES_IF_PRESENT, MINUTES_ASSISTED, DEFAULT_MINUTES } from './minutes.js';
+import { summariseAssist, isEssential } from '../assist/summary.js';
 import { wcagFromTags } from '../analyze/normalize.js';
 
 const MAX_EXAMPLES = 5;
@@ -137,10 +138,29 @@ export function buildManual(data) {
     checks.push(entry);
   }
   checks.push(...reviewChecks(data));
+
+  // Assisted checks: the evidence gathered by the tool, and less time for the person.
+  const assisted = summariseAssist(data);
+  for (const entry of checks) {
+    const a = assisted[entry.id];
+    if (!a) continue;
+    entry.assist = a;
+    const faster = MINUTES_ASSISTED[entry.id];
+    if (faster && a.verdict !== 'unable') entry.minutes = Math.round(faster.minutes * (faster.perPage ? Math.max(1, entry.pages.length) : 1) * 10) / 10;
+  }
+
+  // Quick mode: only the essential checks.
+  const depth = data.depth ?? 'full';
+  const total = checks.length;
+  if (depth === 'quick') {
+    const kept = checks.filter(isEssential);
+    checks.length = 0;
+    checks.push(...kept);
+  }
   checks.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 
   const byGroup = Object.fromEntries(GROUPS.map((g) => [g, checks.filter((c) => c.group === g).length]));
-  return { checks, totalMinutes: checks.reduce((n, c) => n + c.minutes, 0), byGroup };
+  return { depth, omitted: total - checks.length, checks, totalMinutes: Math.round(checks.reduce((n, c) => n + c.minutes, 0)), byGroup };
 }
 
 // The components found, for findings.json: { url: { id: detail } } and a count of pages per component.

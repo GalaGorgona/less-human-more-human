@@ -131,7 +131,10 @@ test('time left is recalculated from the pages already done', async () => {
   assert.equal(remainingSeconds(10, 1, 10), null, 'too early to tell');
   assert.equal(remainingSeconds(20, 4, 10), 30);
   assert.equal(remainingSeconds(60, 10, 10), null, 'nothing left');
-  assert.equal(estimateSeconds(20, 2), 120);
+  assert.equal(estimateSeconds(20, 2), 140, 'page analysis alone: 7 s per page and viewport, two at a time');
+  const { assistSeconds } = await import('../src/scan/scanSite.js');
+  assert.ok(assistSeconds(20, 'full') > assistSeconds(20, 'quick'), 'quick mode is cheaper');
+  assert.equal(estimateSeconds(20, 2, 'full'), 140 + assistSeconds(20, 'full'));
 });
 
 test('cookies and privacy pages count as legal pages', () => {
