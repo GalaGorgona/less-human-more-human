@@ -25,6 +25,9 @@ test('selectors: positions, generated ids and hashed classes are removed, the re
   assert.equal(normalizeSelector('header .logo > img'), 'header .logo > img');
   assert.equal(normalizeSelector('iframe >>> #app-5f3a9c2e1b li:nth-child(2)'), 'iframe >>> * li');
   assert.equal(normalizeSelector('a[title="a b > c"]:nth-child(1)'), 'a[title="a b > c"]');
+  assert.equal(normalizeSelector('head > meta[name="viewport"]'), normalizeSelector('meta[name="viewport"]'), 'axe starts the path at head on some pages');
+  assert.equal(normalizeSelector('html > body > main > p'), 'main > p');
+  assert.equal(normalizeSelector('body'), 'body', 'a lone body selector is kept');
 });
 
 test('effort table covers every axe rule of our tags and nothing else', () => {

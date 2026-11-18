@@ -58,6 +58,8 @@ export function normalizeSelector(selector) {
     .map((chain) =>
       splitCompounds(chain.trim())
         .map((p) => (p.combinator === ' ' ? ' ' : p.combinator ? ` ${p.combinator} ` : cleanCompound(p.compound)))
-        .join(''))
+        .join('')
+        // axe sometimes starts the path at html, head or body and sometimes does not: same element.
+        .replace(/^(html|head|body)( > (html|head|body))* > (?=\S)/, ''))
     .join(' >>> ');
 }
