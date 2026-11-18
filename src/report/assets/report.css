@@ -219,3 +219,5 @@ summary.cabecera-seccion { font-size: var(--txt-lg); letter-spacing: var(--track
 .etiqueta.hallazgos { background: var(--acento); color: var(--negro); border-color: var(--acento); }
 a.url { font-weight: 500; }
 details .lista-simple { margin-top: var(--e-4); }
+
+.lista-paginas a.url { font-weight: 700; }

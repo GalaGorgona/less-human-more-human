@@ -100,7 +100,7 @@
   "warn.sitemap-failed": "The sitemap {url} could not be read ({detail}).",
   "warn.sitemap-too-deep": "The sitemap index {url} is nested too deeply; it was not followed.",
   "warn.links-failed": "The menu and footer links could not be read ({detail}).",
-  "warn.flat-urls": "Pages with a single path level are the biggest group on this site, so the sample cannot tell page types apart and it relies more on random picks.",
+  "warn.flat-urls": "Most pages of this site have URLs like /about or /services, with no folder that says what kind of page they are (unlike /blog/post or /rooms/suite). The tool tells page types apart by that folder, so here it cannot: the sample may not include one page of each kind and part of it is picked at random. Check that the pages you care about are in the list, and add the missing ones with --urls.",
   "warn.languages-no-hreflang": "Several languages found ({detail}) but no hreflang links in the sitemap: translations of the same page cannot be matched, so some may count as different page types.",
   "warn.not-found-soft": "The made-up URL answered with HTTP 200 instead of 404: the site does not report missing pages correctly.",
   "cli.page_findings_one": "1 finding",

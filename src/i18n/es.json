@@ -100,7 +100,7 @@
   "warn.sitemap-failed": "No se pudo leer el sitemap {url} ({detail}).",
   "warn.sitemap-too-deep": "El índice de sitemaps {url} está demasiado anidado; no se ha seguido.",
   "warn.links-failed": "No se pudieron leer los enlaces del menú y del pie ({detail}).",
-  "warn.flat-urls": "Las páginas con un solo nivel de ruta son el grupo más grande de esta web, así que la muestra no puede distinguir tipos de página y depende más del azar.",
+  "warn.flat-urls": "La mayoría de las páginas de esta web tienen URL como /contacto o /servicios, sin una carpeta que diga de qué tipo son (a diferencia de /blog/articulo o /habitaciones/suite). La herramienta distingue los tipos de página por esa carpeta, así que aquí no puede: puede que la muestra no incluya una página de cada tipo y que parte se elija al azar. Comprueba que las páginas que te importan están en la lista y añade las que falten con --urls.",
   "warn.languages-no-hreflang": "Se han encontrado varios idiomas ({detail}) pero el sitemap no tiene enlaces hreflang: no se pueden emparejar las traducciones de una misma página, así que algunas pueden contar como tipos de página distintos.",
   "warn.not-found-soft": "La URL inventada respondió con HTTP 200 en vez de 404: la web no avisa correctamente de las páginas que no existen.",
   "cli.page_findings_one": "1 hallazgo",
