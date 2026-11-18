@@ -441,11 +441,12 @@ Es lo que convierte el resultado del análisis en una auditoría completa. Cada 
 | **No cumple** | Hay al menos un fallo confirmado (automático o manual) |
 | **Cumple** | La auditora lo ha verificado y no hay fallos |
 | **No aplica** | No existe el contenido al que se refiere (por ejemplo, no hay vídeo) |
+| **Posible fallo** | Una regla de axe relacionada con el criterio ha fallado, pero el fallo no está confirmado para este criterio; la auditora debe revisarlo |
 | **Pendiente** | Requiere revisión humana y todavía no se ha hecho |
 
 Cómo se rellena:
 1. La herramienta precompleta lo que puede: "No cumple" si axe-core encontró fallos, "No aplica (pendiente de confirmar)" si no detectó el componente, y "Pendiente" en el resto. Nunca marca "Cumple" por su cuenta, porque que axe no encuentre fallos no significa que no los haya.
-   - **Criterios relacionados:** algunas reglas de axe llevan, además de los criterios que axe les asigna, otros relacionados (por ejemplo, un campo sin etiqueta afecta a 4.1.2 y también a 1.3.1 y 3.3.2). En la matriz, los criterios relacionados se marcan como "Pendiente (revisar)", nunca como "No cumple": solo la auditora puede confirmar el fallo. La lista de criterios relacionados por regla vive en el código (`RELATED_WCAG`).
+   - **Criterios relacionados:** algunas reglas de axe llevan, además de los criterios que axe les asigna, otros relacionados (por ejemplo, un campo sin etiqueta afecta a 4.1.2 y también a 1.3.1 y 3.3.2). En la matriz, los criterios relacionados se marcan como "Posible fallo" (en inglés, "Possible failure"), nunca como "No cumple": solo la auditora puede confirmar el fallo. La lista de criterios relacionados por regla vive en el código (`RELATED_WCAG`).
 2. La auditora abre el informe, hace las comprobaciones manuales y cambia el veredicto de cada criterio, con una nota opcional.
 3. El estado se guarda en el navegador (try/catch) y se puede exportar a JSON.
 4. Un modo "versión final" oculta los controles de edición y deja el informe listo para entregar o imprimir.

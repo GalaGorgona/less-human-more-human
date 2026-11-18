@@ -10,7 +10,7 @@ export const EXPLAINED_RULES = {
 };
 
 // Extra criteria a rule relates to, besides the ones axe tags. In the coverage matrix they
-// are marked "review", never "does not meet" (CLAUDE.md, section 10.4).
+// are marked "possible failure", never "does not meet" (CLAUDE.md, section 10.4).
 export const RELATED_WCAG = {
   'select-name': ['1.3.1', '3.3.2'],
 };
