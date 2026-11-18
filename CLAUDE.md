@@ -82,9 +82,10 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
 |---|---|---|
 | `--page` | Analiza solo la URL introducida | Desactivado (se analiza la web) |
 | `--sitemap <url>` | Usa un sitemap concreto en lugar de buscarlo | Busca `/sitemap.xml` y `robots.txt` |
-| `--urls <archivo>` | Lista de URLs elegidas a mano, una por línea; sustituye a la muestra automática | Ninguna |
+| `--urls <archivo>` | Lista de URLs elegidas a mano, una por línea; sustituye a la muestra automática. No se aplica `--max-pages`; con más de 50 URLs avisa del tiempo estimado | Ninguna |
 | `--max-pages <n>` | Límite de páginas a analizar | 20 |
-| `--critical <urls>` | Marca páginas del camino crítico (reserva, compra, contacto) | Ninguna |
+| `--critical <urls>` | Marca páginas del camino crítico (reserva, compra, contacto), separadas por comas y en orden | Ninguna |
+| `--respect-robots` | Respeta las reglas `Disallow` de `robots.txt` al elegir páginas | Desactivado (se ignoran; el informe lo dice) |
 | `--out <carpeta>` | Dónde guardar el informe | `./lhmh-report` |
 | `--lang <es\|en>` | Idioma del informe y de los mensajes del terminal | El idioma del sistema si es español; si no, inglés |
 | `--viewport <mobile\|desktop\|both>` | Tamaño de pantalla del análisis | `both` |
@@ -119,9 +120,18 @@ Cada página se analiza con cada viewport pedido. No se usa un user-agent con un
 Basada en la metodología WCAG-EM del W3C. Analizar las 20 primeras URLs del sitemap no es representativo: suelen ser páginas del mismo tipo. La muestra se construye así, hasta llegar a `--max-pages`:
 1. La página de inicio.
 2. Las páginas del camino crítico (`--critical`), siempre incluidas.
-3. Una página por cada tipo de plantilla detectado. El tipo se deduce del patrón de la URL (`/blog/*`, `/habitaciones/*`, `/producto/*`) y, si hace falta, de la estructura del HTML.
-4. Páginas obligatorias si existen: contacto, aviso legal, declaración de accesibilidad, búsqueda, 404.
+3. Una página por cada tipo de plantilla detectado. En la v0.1 el tipo se deduce solo del patrón de la URL: el primer segmento cuando hay al menos dos niveles (`/blog/*`, `/habitaciones/*`, `/producto/*`). Las páginas de un solo nivel (`/contacto`, `/nosotros`) cuentan como "páginas sueltas". Con URLs planas (todo en la raíz) casi todo saldrá como "páginas sueltas". La huella de la estructura del HTML para distinguir plantillas queda para la v0.2.
+4. Páginas obligatorias si existen: contacto, aviso legal, declaración de accesibilidad, búsqueda (se buscan por patrones en español, inglés, catalán e italiano) y 404 (se pide una URL inventada del mismo dominio).
 5. El resto, elegidas al azar entre las que quedan, con una semilla fija para que el análisis se pueda repetir.
+
+La URL introducida y las del camino crítico entran siempre, aunque superen `--max-pages`.
+
+Reglas de la muestra:
+- **Normalización:** antes de elegir, las URLs se normalizan (barra final, http y https, `www.`, parámetros de seguimiento como `utm_*` o `fbclid`, anclas). Si una URL redirige a otra que ya está en la muestra, no cuenta dos veces.
+- **Filtro:** solo páginas HTML del mismo dominio. Los PDF y otros documentos no se analizan; se guardan en una lista aparte (apartado 7.10).
+- **Webs multilingües:** si las URLs llevan prefijo de idioma (`/es/`, `/en/`), la muestra se construye sobre el idioma de la URL introducida y de los demás entra solo la página de inicio. Las páginas de otros idiomas solo entran si no tienen equivalente en el idioma principal. Dos páginas son la misma plantilla si el sitemap las enlaza con `hreflang` o si coinciden al quitar el prefijo. Sin `hreflang`, `/es/habitaciones/x` y `/en/rooms/x` cuentan como tipos distintos y el informe lo avisa.
+- **Respeto a la web analizada:** como mucho 2 páginas a la vez, tiempo máximo por página y, si una página falla, se registra y se sigue.
+- **`robots.txt`:** por defecto se lee solo para encontrar el sitemap y no se aplican las reglas `Disallow`, porque la herramienta se usa sobre webs que la persona tiene permiso para auditar. Con `--respect-robots` se respetan. El informe dice cuál de los dos modos se usó.
 
 El informe lista qué páginas forman la muestra y por qué entró cada una.
 
@@ -417,7 +427,7 @@ El informe lo presenta como información y con recomendaciones concretas (imáge
 6. **Matriz de cobertura:** los 55 criterios con su veredicto (apartado 10.4).
 7. **Lo que no se ha auditado:** contenido de terceros, documentos enlazados y estado de la declaración de accesibilidad (apartado 7.10).
 8. **Peso de página.**
-9. **Metodología:** herramientas y versiones, cómo se eligió la muestra, entorno de pruebas manuales (navegadores, lectores de pantalla y dispositivos usados), qué no cubre el análisis.
+9. **Metodología:** herramientas y versiones, cómo se eligió la muestra (incluido si se respetó `robots.txt`), entorno de pruebas manuales (navegadores, lectores de pantalla y dispositivos usados), qué no cubre el análisis.
 
 ### 10.2 Requisitos del propio informe
 
@@ -498,3 +508,5 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 - **Licencia:** MIT. Copyright de Gala Hidalgo (Gorgona Studio).
 - **Idioma:** inglés y español desde la v0.1, a elegir con `--lang`. Por defecto, el idioma del sistema si es español; si no, inglés.
 - **Umbral de plantilla:** 80% de las páginas, global o por tipo de página, con un mínimo de 3 páginas (apartado 6.3).
+- **`robots.txt`:** se ignoran los `Disallow` por defecto y se respetan con `--respect-robots`. El README advierte: usar solo en webs sobre las que se tiene permiso para auditar.
+- **Tipo de plantilla en la v0.1:** solo por patrón de URL; la huella de la estructura HTML queda para la v0.2.

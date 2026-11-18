@@ -42,15 +42,15 @@ test('finds known errors in both viewports and saves raw JSON', async () => {
   const r = await cli(`${base}/bad`, '--page', '--out', out);
   assert.equal(r.status, 0, r.stderr);
   const data = JSON.parse(await readFile(path.join(out, 'raw-results.json'), 'utf8'));
-  assert.deepEqual(data.results.map((x) => x.viewport), ['mobile', 'desktop']);
-  for (const res of data.results) {
+  assert.deepEqual(data.pages[0].results.map((x) => x.viewport), ['mobile', 'desktop']);
+  for (const res of data.pages[0].results) {
     const ids = res.violations.map((v) => v.id);
     for (const id of ['image-alt', 'label', 'button-name', 'html-has-lang', 'color-contrast']) {
       assert.ok(ids.includes(id), `${res.viewport} should report ${id}, got ${ids}`);
     }
   }
-  assert.equal(data.results[0].size.width, 390);
-  assert.equal(data.results[1].size.width, 1366);
+  assert.equal(data.pages[0].results[0].size.width, 390);
+  assert.equal(data.pages[0].results[1].size.width, 1366);
 });
 
 test('a 404 is recorded and the exit code is 1', async () => {
@@ -59,16 +59,10 @@ test('a 404 is recorded and the exit code is 1', async () => {
   assert.match(r.stdout, /HTTP 404/);
 });
 
-test('without --page it explains and exits with an error', async () => {
-  const r = await cli(`${base}/bad`);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /next phase/);
-});
-
 test('--lang es switches the terminal messages and an invalid language is rejected', async () => {
-  const es = await cli(`${base}/bad`, '--lang', 'es');
+  const es = await cli(`${base}/bad`, '--max-pages', 'abc', '--lang', 'es');
   assert.equal(es.status, 2);
-  assert.match(es.stderr, /siguiente fase/);
+  assert.match(es.stderr, /no válido/);
   const bad = await cli(`${base}/bad`, '--page', '--lang', 'fr');
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /Invalid language/);
@@ -80,7 +74,7 @@ test('saves findings.json with the findings of both viewports merged', async () 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Findings: 2 \(2 critical\)/);
   const { findings } = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
-  const byId = Object.fromEntries(findings.map((f) => [f.id, f]));
+  const byId = Object.fromEntries(findings.map((f) => [f.rule, f]));
   assert.deepEqual(byId['button-name'].viewports, ['mobile']);
   assert.deepEqual(byId['image-alt'].viewports, ['desktop']);
 });
@@ -95,7 +89,7 @@ test('mobile and desktop analyse different versions of a responsive page', async
   const r = await cli(`${base}/responsive`, '--page', '--out', out);
   assert.equal(r.status, 0, r.stderr);
   const data = JSON.parse(await readFile(path.join(out, 'raw-results.json'), 'utf8'));
-  const ids = (name) => data.results.find((x) => x.viewport === name).violations.map((v) => v.id);
+  const ids = (name) => data.pages[0].results.find((x) => x.viewport === name).violations.map((v) => v.id);
   assert.deepEqual(ids('mobile'), ['button-name']);
   assert.deepEqual(ids('desktop'), ['image-alt']);
 });

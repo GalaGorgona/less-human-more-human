@@ -22,8 +22,18 @@ function selectorOf(node) {
   return node.target.map((part) => (Array.isArray(part) ? part.join(' ') : part)).join(' >>> ');
 }
 
+// One finding per rule and per page, with the viewports of that page merged.
+// Grouping the same rule across pages is the next phase.
 export function normalizeFindings(data) {
-  const scanned = data.results.filter((r) => !r.error);
+  const findings = [];
+  for (const page of data.pages) {
+    findings.push(...normalizePage(page));
+  }
+  return findings.sort((a, b) => a.rule.localeCompare(b.rule) || a.page.localeCompare(b.page));
+}
+
+function normalizePage(page) {
+  const scanned = page.results.filter((r) => !r.error);
   const byRule = new Map();
 
   for (const result of scanned) {
@@ -31,8 +41,9 @@ export function normalizeFindings(data) {
       let finding = byRule.get(violation.id);
       if (!finding) {
         finding = {
-          id: violation.id,
+          id: `${violation.id}@${page.url}`,
           rule: violation.id,
+          page: page.url,
           help: violation.help,
           helpUrl: violation.helpUrl,
           wcag: wcagFromTags(violation.tags),
@@ -63,7 +74,7 @@ export function normalizeFindings(data) {
 
   const findings = [...byRule.values()];
   for (const f of findings) f.inAllViewports = f.viewports.length === scanned.length;
-  return findings.sort((a, b) => a.id.localeCompare(b.id));
+  return findings;
 }
 
 export function countByImpact(findings) {

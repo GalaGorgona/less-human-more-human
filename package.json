@@ -36,6 +36,7 @@
   },
   "dependencies": {
     "@axe-core/playwright": "^4.14.0",
+    "fast-xml-parser": "^5.12.1",
     "playwright": "^1.65.1"
   },
   "scripts": {

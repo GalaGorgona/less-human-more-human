@@ -1,16 +1,25 @@
 import { parseArgs } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { scanPageRaw } from '../scan/scanPage.js';
+import { scanSite, readUrlsFile } from '../scan/scanSite.js';
 import { viewportNames } from '../scan/viewports.js';
 import { normalizeFindings } from '../analyze/normalize.js';
+import { normalizeUrl, sameSite } from '../sample/urls.js';
 import { LANGS, createT, detectLang } from '../i18n/index.js';
-import { formatSummary, viewportLabel } from './summary.js';
+import { formatPlan, formatSummary } from './summary.js';
 
 function fail(t, message) {
   console.error(`${t('cli.error', { message })}\n${t('cli.usage')}`);
   return 2;
 }
+
+const isHttpUrl = (value) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
 
 // Returns the process exit code: 0 ok, 1 scan failed, 2 wrong usage.
 export async function run(argv) {
@@ -23,6 +32,11 @@ export async function run(argv) {
       allowPositionals: true,
       options: {
         page: { type: 'boolean', default: false },
+        sitemap: { type: 'string' },
+        urls: { type: 'string' },
+        'max-pages': { type: 'string', default: '20' },
+        critical: { type: 'string' },
+        'respect-robots': { type: 'boolean', default: false },
         out: { type: 'string', default: './lhmh-report' },
         viewport: { type: 'string', default: 'both' },
         lang: { type: 'string' },
@@ -39,24 +53,50 @@ export async function run(argv) {
   }
 
   if (positionals.length !== 1) return fail(t, t('cli.err.one_url'));
-  let url;
-  try {
-    url = new URL(positionals[0]);
-    if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
-  } catch {
-    return fail(t, t('cli.err.bad_url', { value: positionals[0] }));
-  }
+  if (!isHttpUrl(positionals[0])) return fail(t, t('cli.err.bad_url', { value: positionals[0] }));
+  const url = normalizeUrl(positionals[0]);
   let viewports;
   try {
     viewports = viewportNames(values.viewport);
   } catch {
     return fail(t, t('cli.err.bad_viewport', { value: values.viewport }));
   }
-  if (!values.page) return fail(t, t('cli.err.whole_site'));
+  if (!/^[1-9]\d*$/.test(values['max-pages'])) return fail(t, t('cli.err.bad_max_pages', { value: values['max-pages'] }));
+  const maxPages = Number(values['max-pages']);
+  if (values.sitemap !== undefined && !isHttpUrl(values.sitemap)) return fail(t, t('cli.err.bad_sitemap', { value: values.sitemap }));
 
-  const labels = viewports.map((v) => viewportLabel(v, t)).join(t('cli.viewports_sep'));
-  console.log(t('cli.analysing', { url: url.href, viewports: labels }));
-  const data = await scanPageRaw(url.href, viewports);
+  const critical = (values.critical ?? '').split(',').map((c) => c.trim()).filter(Boolean);
+  for (const c of critical) {
+    const resolved = normalizeUrl(c, { base: url });
+    if (!resolved || !sameSite(resolved, url)) return fail(t, t('cli.err.bad_critical', { value: c }));
+  }
+
+  let urlsList = [];
+  if (values.urls !== undefined && !values.page) {
+    try {
+      urlsList = await readUrlsFile(values.urls);
+    } catch {
+      return fail(t, t('cli.err.urls_file', { file: values.urls }));
+    }
+    if (!urlsList.length) return fail(t, t('cli.err.urls_empty', { file: values.urls }));
+  }
+
+  const mode = values.page ? 'page' : values.urls !== undefined ? 'urls' : 'site';
+  console.log(t('cli.analysing', { url }));
+  const data = await scanSite({
+    url,
+    mode,
+    viewports,
+    maxPages,
+    critical,
+    sitemapUrl: values.sitemap,
+    urlsList,
+    respectRobots: values['respect-robots'],
+    onPlan: (sample) => console.log(formatPlan(sample, viewports, t) + '\n'),
+    onPageDone: (done, total, page) => {
+      if (total > 1) console.log(t('cli.progress', { done, total, url: page.url }));
+    },
+  });
   const findings = normalizeFindings(data);
 
   const outDir = path.resolve(values.out);
@@ -64,10 +104,12 @@ export async function run(argv) {
   const rawFile = path.join(outDir, 'raw-results.json');
   const findingsFile = path.join(outDir, 'findings.json');
   await writeFile(rawFile, JSON.stringify(data, null, 2));
-  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, findings }, null, 2));
+  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, findings }, null, 2));
 
   console.log(formatSummary(data, findings, t));
   console.log(`\n${t('cli.raw_saved', { file: rawFile })}`);
   console.log(t('cli.findings_saved', { file: findingsFile }));
-  return data.results.every((r) => r.error) ? 1 : 0;
+  const analysed = data.pages.filter((p) => !p.skipped);
+  const allFailed = analysed.length === 0 || analysed.every((p) => p.results.every((r) => r.error));
+  return allFailed ? 1 : 0;
 }

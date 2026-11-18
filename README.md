@@ -16,15 +16,31 @@ Automated tools only catch part of the accessibility problems on a website. The 
 
 Everything runs locally. No data is sent to any server or AI service.
 
-## Current usage (phase 1)
+## Current usage (phase 3)
 
 ```
 npm install
 npx playwright install chromium   # one-off download, about 100 MB
-node bin/cli.js https://example.com --page [--out ./lhmh-report] [--viewport mobile|desktop|both] [--lang es|en]
+node bin/cli.js https://example.com [options]
 ```
 
-Runs axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) in Chromium at 390×844 (mobile, touch) and 1366×768 (desktop), prints a summary in the terminal (failed rules per viewport, sorted by impact, with the number of affected elements), and saves the full data in `raw-results.json` and the findings (one per rule, with mobile and desktop merged) in `findings.json`. `--lang` sets the language of the messages; by default it is Spanish if your system is in Spanish, English otherwise. The summary is not a compliance result: automatic analysis only detects part of the problems. Without `--page` it exits with an error: analysing the whole website is not built yet. Tests: `npm test`.
+By default it analyses a representative sample of the website (up to 20 pages): it reads the sitemap (`/sitemap.xml` or the one in `robots.txt`, including sitemap indexes) or, without one, the pages linked from the menu and footer, and picks the home page, your critical path pages, one page per page type, contact, legal, accessibility and search pages if they exist, a made-up URL to test the 404 page, and the rest at random with a fixed seed. Websites with language prefixes (`/es/`, `/en/`) are sampled in one language plus the home page of each other language.
+
+| Option | What it does |
+|---|---|
+| `--page` | Analyse only the URL you give |
+| `--sitemap <url>` | Use this sitemap |
+| `--urls <file>` | Analyse the URLs in a file (one per line) instead of the automatic sample; `--max-pages` does not apply |
+| `--max-pages <n>` | Page limit (default 20) |
+| `--critical <urls>` | Critical path pages, comma separated, in order |
+| `--respect-robots` | Respect the `Disallow` rules of `robots.txt` |
+| `--out <folder>` | Where to save the results (default `./lhmh-report`) |
+| `--viewport mobile\|desktop\|both` | Screen size (default both: 390×844 touch and 1366×768) |
+| `--lang es\|en` | Language of the messages (default: Spanish if your system is in Spanish, English otherwise) |
+
+It runs axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) in Chromium, at most two pages at a time. It prints the pages analysed and why each one entered the sample, and saves `raw-results.json` (everything, including the sample and the linked documents it found) and `findings.json` (one finding per rule and page). The summary is not a compliance result: automatic analysis only detects part of the problems. Tests: `npm test`.
+
+**Use this tool only on websites you have permission to audit.** By default it does not apply the `Disallow` rules of `robots.txt` (it only reads it to find the sitemap); use `--respect-robots` to honour them.
 
 ## Planned usage
 

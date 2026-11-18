@@ -1,61 +1,53 @@
-import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { createRequire } from 'node:module';
 import { AXE_TAGS } from './axeConfig.js';
 import { VIEWPORTS, mobileUserAgent } from './viewports.js';
 
 const require = createRequire(import.meta.url);
+export const AXE_VERSION = require('axe-core/package.json').version;
 const NAV_TIMEOUT_MS = 30_000;
 const IDLE_TIMEOUT_MS = 10_000;
+const PAGE_TIMEOUT_MS = 90_000; // everything for one page in one viewport
+
+const withTimeout = (promise, ms) =>
+  Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`Timed out after ${ms / 1000} s`)), ms).unref())]);
 
 // Scans one URL in one viewport. Never throws: failures are recorded in `error`.
-async function scanInViewport(browser, url, name) {
+// allowErrorStatus: analyse the page even if it answers 404 (the made-up URL used to test the 404 page).
+// shouldAnalyse(finalUrl): false when the page redirected to one that is already in the sample.
+export async function scanInViewport(browser, url, name, { allowErrorStatus = false, shouldAnalyse = () => true } = {}) {
   const options = { ...VIEWPORTS[name] };
   if (options.isMobile) options.userAgent = mobileUserAgent(browser.version());
   const context = await browser.newContext(options);
-  const page = await context.newPage();
   const result = { viewport: name, size: VIEWPORTS[name].viewport, status: null, finalUrl: null, error: null };
   try {
-    const response = await page.goto(url, { waitUntil: 'load', timeout: NAV_TIMEOUT_MS });
-    result.status = response ? response.status() : null;
-    result.finalUrl = page.url();
-    // Best effort: late requests should not make the scan fail.
-    await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {});
-    if (result.status !== null && result.status >= 400) {
-      result.error = { code: 'http', status: result.status };
-      return result;
-    }
-    const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-    result.title = await page.title();
-    result.violations = axe.violations;
-    result.incomplete = axe.incomplete;
-    result.passes = axe.passes;
-    result.inapplicable = axe.inapplicable;
-    result.axeVersion = axe.testEngine?.version ?? null;
+    await withTimeout((async () => {
+      const page = await context.newPage();
+      const response = await page.goto(url, { waitUntil: 'load', timeout: NAV_TIMEOUT_MS });
+      result.status = response ? response.status() : null;
+      result.finalUrl = page.url();
+      // Best effort: late requests should not make the scan fail.
+      await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {});
+      result.finalUrl = page.url();
+      if (!shouldAnalyse(result.finalUrl)) { result.skipped = { code: 'redirect-duplicate', target: result.finalUrl }; return; }
+      if (result.status !== null && result.status >= 400 && !allowErrorStatus) {
+        result.error = { code: 'http', status: result.status };
+        return;
+      }
+      const type = (response?.headers()['content-type'] ?? 'text/html').toLowerCase();
+      if (!/html/.test(type)) { result.skipped = { code: 'not-html' }; return; }
+      const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      result.title = await page.title();
+      result.violations = axe.violations;
+      result.incomplete = axe.incomplete;
+      result.passes = axe.passes;
+      result.inapplicable = axe.inapplicable;
+      result.axeVersion = axe.testEngine?.version ?? null;
+    })(), PAGE_TIMEOUT_MS);
   } catch (err) {
     result.error = { code: 'failed', detail: err.message.split('\n')[0] };
   } finally {
-    await context.close();
+    await context.close().catch(() => {});
   }
   return result;
-}
-
-export async function scanPageRaw(url, viewportList) {
-  const browser = await chromium.launch();
-  try {
-    const results = [];
-    for (const name of viewportList) results.push(await scanInViewport(browser, url, name));
-    return {
-      tool: 'less-human-more-human',
-      mode: 'page',
-      url,
-      scannedAt: new Date().toISOString(),
-      axeTags: AXE_TAGS,
-      axeVersion: require('axe-core/package.json').version,
-      browser: `Chromium ${browser.version()}`,
-      results,
-    };
-  } finally {
-    await browser.close();
-  }
 }

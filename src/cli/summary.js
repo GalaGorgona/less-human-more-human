@@ -1,19 +1,13 @@
-// Builds the readable terminal summary. Pure function: no I/O.
+// Builds the readable terminal text. Pure functions: no I/O.
 import { axeHelp } from '../i18n/index.js';
 import { explain } from '../analyze/explanations.js';
 import { IMPACTS_BY_SEVERITY, countByImpact } from '../analyze/normalize.js';
+import { estimateMinutes, MANY_URLS } from '../scan/scanSite.js';
 
 const rank = (impact) => {
   const i = IMPACTS_BY_SEVERITY.indexOf(impact);
   return i === -1 ? IMPACTS_BY_SEVERITY.length : i;
 };
-
-// Rule description in the report language: axe's own translation, else our title, else axe's English.
-function ruleHelp(rule, t) {
-  const axe = axeHelp(rule, t.lang);
-  if (t.lang === 'en' || axe !== rule.help) return axe;
-  return explain(rule.id, t)?.title ?? axe;
-}
 
 export function viewportLabel(name, t) {
   return t(`cli.viewport.${name}`);
@@ -23,34 +17,93 @@ export function errorReason(error, t) {
   return error.code === 'http' ? t('cli.reason.http', { status: error.status }) : t('cli.reason.failed', { detail: error.detail });
 }
 
+// Why a page entered the sample, in words.
+export function reasonText(reason, t) {
+  switch (reason.code) {
+    case 'mandatory': return t(`reason.mandatory.${reason.detail}`);
+    case 'template': return t('reason.template', { type: reason.detail === 'single' ? t('type.single') : reason.detail });
+    case 'language-home': return t('reason.language-home', { lang: reason.detail });
+    default: return t(`reason.${reason.code}`);
+  }
+}
+
+// Rule description in the report language: axe's own translation, else our title, else axe's English.
+function ruleHelp(rule, t) {
+  const axe = axeHelp(rule, t.lang);
+  if (t.lang === 'en' || axe !== rule.help) return axe;
+  return explain(rule.id, t)?.title ?? axe;
+}
+
+function breakdownText(findings, t) {
+  const counts = countByImpact(findings);
+  return IMPACTS_BY_SEVERITY.filter((i) => counts[i])
+    .map((i) => t('cli.breakdown_item', { count: counts[i], impact: t(`impact.${i}${counts[i] === 1 ? '' : '_plural'}`) }))
+    .join(', ');
+}
+
+// What is shown before any page is analysed: where the pages came from, warnings and the estimate.
+export function formatPlan(sample, viewports, t) {
+  const lines = [];
+  if (sample.mode === 'site') {
+    lines.push(sample.sitemapFound
+      ? t('cli.sitemap_found', { count: sample.candidates, files: sample.sitemaps.length })
+      : t('cli.no_sitemap', { count: sample.candidates }));
+    lines.push(sample.robots === 'respected' ? t('cli.robots_respected') : t('cli.robots_ignored'));
+  }
+  for (const w of sample.warnings) {
+    if (w.code === 'no-sitemap') continue;
+    lines.push(t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
+  }
+  const labels = viewports.map((v) => viewportLabel(v, t)).join(t('cli.viewports_sep'));
+  lines.push(t.plural('cli.plan', sample.pages.length, { viewports: labels, minutes: estimateMinutes(sample.pages.length, viewports.length) }));
+  if (sample.mode === 'urls' && sample.pages.length > MANY_URLS) lines.push(t('cli.plan_many'));
+  return lines.join('\n');
+}
+
+function pageLine(index, page, findings, t) {
+  const own = findings.filter((f) => f.page === page.url);
+  const reasons = page.reasons.map((r) => reasonText(r, t)).join('; ');
+  let outcome;
+  if (page.skipped) outcome = t(`skip.${page.skipped.code}`, { target: page.skipped.target ?? '' });
+  else if (page.results.every((r) => r.error)) outcome = t('cli.viewport_failed_short', { reason: errorReason(page.results[0].error, t) });
+  else outcome = own.length ? t.plural('cli.page_findings', own.length, { total: own.length, breakdown: breakdownText(own, t) }) : t('cli.page_no_findings');
+  return `  ${index}. ${page.url}\n     ${reasons}\n     ${outcome}`;
+}
+
+function viewportDetail(result, t) {
+  const lines = [''];
+  const viewport = viewportLabel(result.viewport, t);
+  if (result.error) {
+    lines.push(t('cli.viewport_failed', { viewport, reason: errorReason(result.error, t) }));
+    return lines;
+  }
+  lines.push(t.plural('cli.viewport_header', result.violations.length, { viewport, review: result.incomplete.length }));
+  const sorted = [...result.violations].sort((a, b) => rank(a.impact) - rank(b.impact) || a.id.localeCompare(b.id));
+  for (const v of sorted) {
+    const impact = t(`impact.${v.impact ?? 'unknown'}`).padEnd(9);
+    lines.push('  ' + t.plural('cli.rule_line', v.nodes.length, { impact, rule: v.id, help: ruleHelp(v, t) }));
+  }
+  return lines;
+}
+
 export function formatSummary(data, findings, t) {
   const lines = [];
-  for (const r of data.results) {
-    lines.push('');
-    const viewport = viewportLabel(r.viewport, t);
-    if (r.error) {
-      lines.push(t('cli.viewport_failed', { viewport, reason: errorReason(r.error, t) }));
-      continue;
-    }
-    lines.push(t.plural('cli.viewport_header', r.violations.length, { viewport, review: r.incomplete.length }));
-    const sorted = [...r.violations].sort((a, b) => rank(a.impact) - rank(b.impact) || a.id.localeCompare(b.id));
-    for (const v of sorted) {
-      const impact = t(`impact.${v.impact ?? 'unknown'}`).padEnd(9);
-      lines.push('  ' + t.plural('cli.rule_line', v.nodes.length, { impact, rule: v.id, help: ruleHelp(v, t) }));
-    }
-  }
-  lines.push('');
-  if (findings.length === 0) {
-    lines.push(t('cli.findings_none'));
+  if (data.pages.length === 1 && !data.pages[0].skipped) {
+    for (const r of data.pages[0].results) lines.push(...viewportDetail(r, t));
   } else {
-    const counts = countByImpact(findings);
-    const breakdown = IMPACTS_BY_SEVERITY.filter((i) => counts[i])
-      .map((i) => t('cli.breakdown_item', { count: counts[i], impact: t(`impact.${i}${counts[i] === 1 ? '' : '_plural'}`) }))
-      .join(', ');
-    lines.push(t('cli.findings_summary', { total: findings.length, breakdown }));
+    lines.push('', t('cli.pages_header', { count: data.pages.length }));
+    data.pages.forEach((p, i) => lines.push(pageLine(i + 1, p, findings, t)));
+  }
+  const documents = data.sample?.documents ?? [];
+  const robotsBlocked = (data.sample?.skipped ?? []).filter((s) => s.code === 'robots').length;
+  if (documents.length) lines.push('', t.plural('cli.documents', documents.length));
+  if (robotsBlocked) lines.push(t.plural('cli.robots_excluded', robotsBlocked));
+  for (const w of data.sample?.warnings ?? []) {
+    if (w.code === 'not-found-soft') lines.push('', t('warn.not-found-soft'));
   }
   lines.push('');
-  lines.push(t('cli.limits_1'));
-  lines.push(t('cli.limits_2'));
+  if (findings.length === 0) lines.push(t('cli.findings_none'));
+  else lines.push(t.plural('cli.findings_summary', findings.length, { total: findings.length, breakdown: breakdownText(findings, t) }));
+  lines.push('', t('cli.limits_1'), t('cli.limits_2'));
   return lines.join('\n');
 }
