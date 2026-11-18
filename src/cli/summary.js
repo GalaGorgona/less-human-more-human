@@ -205,6 +205,44 @@ export function manualLines(analysis, t, data = null) {
   return lines;
 }
 
+const formatBytes = (bytes, t) => {
+  const units = [['MB', 1024 * 1024], ['KB', 1024]];
+  const [unit, size] = units.find(([, n]) => bytes >= n) ?? ['B', 1];
+  const value = size === 1 ? String(bytes) : (bytes / size).toFixed(bytes / size >= 10 ? 0 : 1);
+  return `${t.lang === 'es' ? value.replace('.', ',') : value} ${unit}`;
+};
+export { formatBytes };
+
+// Third-party content, accessibility statement, page weight and coverage matrix (CLAUDE.md, 7.10, 9 and 10.4).
+export function detectionLines(analysis, t) {
+  const lines = [];
+  const { thirdParty, statement } = analysis.external;
+  const visible = thirdParty.filter((x) => x.visible);
+  lines.push('', visible.length ? t('cli.third_found', { names: visible.map((x) => `${x.name} (${t(`external.kind.${x.kind}`)})`).join(', ') }) : t('cli.third_none'));
+  if (!statement.found) {
+    lines.push(t('cli.statement_none'));
+    if (statement.missingFromSample) lines.push(t('cli.statement_not_sampled'));
+  } else {
+    lines.push(t('cli.statement_found', { url: statement.url }));
+    lines.push(t(`cli.statement_contact_${statement.contact === true ? 'yes' : statement.contact === false ? 'no' : 'unknown'}`));
+  }
+  const { weight } = analysis;
+  if (Object.keys(weight.summary).length) {
+    lines.push('', t('cli.weight_header'));
+    for (const [viewport, s] of Object.entries(weight.summary)) {
+      lines.push(t('cli.weight_viewport', { viewport: viewportLabel(viewport, t), average: formatBytes(s.averageBytes, t), max: formatBytes(s.max.bytes, t), url: s.max.url }));
+    }
+    const rec = weight.recommendations;
+    if (rec.legacyImages.count) lines.push(t('cli.weight_rec_legacy', { count: rec.legacyImages.count }));
+    if (rec.oversizedImages.count) lines.push(t('cli.weight_rec_oversized', { count: rec.oversizedImages.count }));
+    if (rec.heavyThirdPartyScripts.length) lines.push(t('cli.weight_rec_scripts', { domains: rec.heavyThirdPartyScripts.map((h) => h.domain).join(', ') }));
+  }
+  const c = analysis.matrix.counts;
+  lines.push('', t('cli.matrix_line', { fail: c.fail, possible: c.possible, pending: c.pending, na: c.na }));
+  if (analysis.matrix.incomplete) lines.push(t('cli.matrix_incomplete'));
+  return lines;
+}
+
 export function formatSummary(data, analysis, t) {
   const { pageFindings, findings, startHere, summary } = analysis;
   const lines = [];
@@ -234,6 +272,7 @@ export function formatSummary(data, analysis, t) {
     startHere.forEach((f, i) => lines.push(...findingLines(i + 1, f, t)));
   }
   if (analysis.manual) lines.push(...manualLines(analysis, t, data));
+  lines.push(...detectionLines(analysis, t));
   if (data.timing) {
     lines.push('', t('cli.time_summary', { actual: durationText(data.timing.actualSeconds, t), estimated: durationText(data.timing.estimatedSeconds, t) }));
   }

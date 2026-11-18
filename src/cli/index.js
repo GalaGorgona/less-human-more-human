@@ -6,6 +6,7 @@ import { viewportNames } from '../scan/viewports.js';
 import { analyse } from '../analyze/analyse.js';
 import { normalizeUrl, sameSite } from '../sample/urls.js';
 import { LANGS, createT, detectLang } from '../i18n/index.js';
+import { buildReportJson } from '../report/json.js';
 import { formatPlan, formatSummary, progressLine } from './summary.js';
 
 function fail(t, message) {
@@ -113,11 +114,16 @@ export async function run(argv) {
   const lists = Object.fromEntries(data.pages.map((p) => [p.url, p.results.find((r) => r.lists)?.lists]).filter(([, l]) => l));
   await writeFile(rawFile, JSON.stringify(data, (key, value) => (key === 'lists' ? undefined : value), 2));
   await writeFile(listsFile, JSON.stringify(lists, null, 2));
-  await writeFile(findingsFile, JSON.stringify({ url: data.url, scannedAt: data.scannedAt, sample: data.sample, summary: analysis.summary, startHere: analysis.startHere, findings: analysis.findings, depth: data.depth, components: analysis.components.byPage, cookieBanner: analysis.cookieBanner, assist: data.assist, manual: analysis.manual }, null, 2));
+  // report.json is the whole data; findings.json keeps the same content under its earlier name.
+  const reportFile = path.join(outDir, 'report.json');
+  const report = JSON.stringify(buildReportJson(data, analysis, t), null, 2);
+  await writeFile(reportFile, report);
+  await writeFile(findingsFile, report);
 
   console.log(formatSummary(data, analysis, t));
   console.log(`\n${t('cli.raw_saved', { file: rawFile })}`);
   console.log(t('cli.findings_saved', { file: findingsFile }));
+  console.log(t('cli.report_saved', { file: reportFile }));
   console.log(t('cli.lists_saved', { file: listsFile }));
   const analysed = data.pages.filter((p) => !p.skipped);
   const allFailed = analysed.length === 0 || analysed.every((p) => p.results.every((r) => r.error));

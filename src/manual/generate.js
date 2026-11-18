@@ -152,6 +152,7 @@ export function buildManual(data) {
   // Quick mode: only the essential checks.
   const depth = data.depth ?? 'full';
   const total = checks.length;
+  const generated = checks.map((c) => ({ id: c.id, group: c.group, wcag: c.wcag, assist: c.assist }));
   if (depth === 'quick') {
     const kept = checks.filter(isEssential);
     checks.length = 0;
@@ -160,7 +161,7 @@ export function buildManual(data) {
   checks.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 
   const byGroup = Object.fromEntries(GROUPS.map((g) => [g, checks.filter((c) => c.group === g).length]));
-  return { depth, omitted: total - checks.length, checks, totalMinutes: Math.round(checks.reduce((n, c) => n + c.minutes, 0)), byGroup };
+  return { depth, omitted: total - checks.length, generated, checks, totalMinutes: Math.round(checks.reduce((n, c) => n + c.minutes, 0)), byGroup };
 }
 
 // The components found, for findings.json: { url: { id: detail } } and a count of pages per component.

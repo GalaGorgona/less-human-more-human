@@ -3,6 +3,8 @@ import { createRequire } from 'node:module';
 import { AXE_TAGS } from './axeConfig.js';
 import { VIEWPORTS, mobileUserAgent } from './viewports.js';
 import { probeComponents, COOKIE_PATTERNS } from './components.js';
+import { collectRequests, probeImages, summariseRequests } from './weight.js';
+import { probeExternal, externalPatterns } from './external.js';
 import { probeLists, analyseLists, addThumbnails, LIST_LIMITS } from '../assist/lists.js';
 
 const require = createRequire(import.meta.url);
@@ -108,6 +110,7 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
   try {
     await withTimeout((async () => {
       const page = await context.newPage();
+      const requests = collectRequests(page);
       const response = await page.goto(url, { waitUntil: 'load', timeout: NAV_TIMEOUT_MS });
       result.status = response ? response.status() : null;
       result.finalUrl = page.url();
@@ -133,6 +136,9 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
       result.components = components;
       if (menuOutsideNav) axe.violations.push(menuOutsideNavViolation(menuOutsideNav));
       result.title = await page.title();
+      result.external = await page.evaluate(probeExternal, externalPatterns).catch(() => null);
+      const images = await page.evaluate(probeImages, 60).catch(() => []);
+      result.weight = summariseRequests(await requests.finish(), images, result.finalUrl);
       result.violations = axe.violations;
       result.incomplete = axe.incomplete;
       result.passes = axe.passes;

@@ -368,7 +368,7 @@ Completan la cobertura. Casi todos son manuales y muchos solo aplican si existe 
 ### 7.10 Lo que la herramienta detecta pero no audita
 
 Se lista en el informe para que nadie lo dé por revisado:
-- **Contenido de terceros:** motores de reserva, pasarelas de pago, chats, mapas, widgets de reseñas. Se detectan por iframes y scripts de dominios externos. El informe avisa de que forman parte de la experiencia del usuario y de que su accesibilidad también cuenta, aunque la corrección dependa del proveedor.
+- **Contenido de terceros (`src/scan/thirdParties.js`, lista editable de proveedores):** motores de reserva, pasarelas de pago, chats, mapas, widgets de reseñas. Se detectan por iframes y scripts de dominios externos. El informe avisa de que forman parte de la experiencia del usuario y de que su accesibilidad también cuenta, aunque la corrección dependa del proveedor.
 - **Documentos enlazados:** PDF, Word y otros. Se listan con su página de origen.
 - **Declaración de accesibilidad:** si hay un enlace a una página de accesibilidad (por texto o URL) y si incluye una forma de contacto para comunicar problemas. Se informa de si existe, no de si su contenido es correcto. Si al elegir la muestra no se encontró ninguna página de accesibilidad entre las URLs (apartado 5.1), se indica aquí.
 
@@ -480,6 +480,8 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 
 ## 9. Peso de página
 
+(La v0.1 lo mide con los eventos de red de Chromium: peso transferido por petición, sin contar la caché. Las recomendaciones salen de umbrales fijos en `src/scan/weight.js`: imágenes JPEG, PNG o GIF de más de 30 KB; imágenes con más de 1,5 veces los píxeles con que se muestran y más de 50 KB; scripts de un mismo tercero de más de 200 KB en una página.)
+
 Se registra por página y viewport:
 - Peso total transferido.
 - Desglose por tipo: imágenes, scripts, fuentes, CSS, otros.
@@ -523,7 +525,7 @@ El informe lo presenta como información y con recomendaciones concretas (imáge
 
 ### 10.3 `report.json`
 
-Los mismos datos que el HTML, sin formato, para reutilizarlos en otras herramientas.
+Los mismos datos que el HTML, sin formato, para reutilizarlos en otras herramientas: muestra, hallazgos, comprobaciones manuales y asistidas, matriz de cobertura, contenido de terceros, documentos, declaración de accesibilidad y peso de página. `findings.json` se escribe con el mismo contenido mientras no exista el HTML.
 
 ### 10.4 Matriz de cobertura y veredictos
 
@@ -539,6 +541,8 @@ Es lo que convierte el resultado del análisis en una auditoría completa. Cada 
 
 Cómo se rellena:
 1. La herramienta precompleta lo que puede: "No cumple" si axe-core encontró fallos, "No aplica (pendiente de confirmar)" si no detectó el componente, y "Pendiente" en el resto. Nunca marca "Cumple" por su cuenta, porque que axe no encuentre fallos no significa que no los haya.
+   - **Indicios asistidos:** si una comprobación asistida (apartado 8.3) da "Indicios de fallo", los criterios que cubre pasan a "Posible fallo" con esa comprobación como origen; "Sin indicios" no cambia nada. El recorrido con Tab, que solo resume las demás, no cuenta por sí solo.
+   - **"No aplica (pendiente de confirmar)":** solo cuando todas las comprobaciones que cubren el criterio dependen de un componente que no se ha detectado. Las comprobaciones "Comprueba si existe" no dan "No aplica": dan "Pendiente".
    - **Criterios relacionados:** algunas reglas de axe llevan, además de los criterios que axe les asigna, otros relacionados (por ejemplo, un campo sin etiqueta afecta a 4.1.2 y también a 1.3.1 y 3.3.2). En la matriz, los criterios relacionados se marcan como "Posible fallo" (en inglés, "Possible failure"), nunca como "No cumple": solo la auditora puede confirmar el fallo. La lista de criterios relacionados por regla vive en el código (`RELATED_WCAG`).
 2. La auditora abre el informe, hace las comprobaciones manuales y cambia el veredicto de cada criterio, con una nota opcional.
 3. El estado se guarda en el navegador (try/catch) y se puede exportar a JSON.

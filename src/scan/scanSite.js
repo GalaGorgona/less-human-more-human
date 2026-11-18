@@ -8,6 +8,7 @@ import { normalizeUrl, sameSite, urlKey } from '../sample/urls.js';
 import { selectSample } from '../sample/select.js';
 import { describePages, isFlatSite, typeOfUrl } from '../sample/templates.js';
 import { SAMPLE_SEED } from '../sample/rng.js';
+import { findStatement } from './external.js';
 import { runAssists } from '../assist/index.js';
 import { createShots } from '../assist/shots.js';
 
@@ -191,6 +192,7 @@ export async function scanSite({ url, viewports, depth = 'full', outDir = null, 
     const startedAt = Date.now();
     const shots = createShots({ dir: outDir });
     const pages = await analysePages({ browser, sample, viewports, onPageDone, shots });
+    const statement = await findStatement({ pages, sample });
     const assist = await runAssists({ browser, pages, sample, depth, shots, onPhase: onAssistPhase });
     const timing = {
       estimatedSeconds: Math.round(estimateSeconds(sample.pages.length, viewports.length, depth)),
@@ -210,6 +212,7 @@ export async function scanSite({ url, viewports, depth = 'full', outDir = null, 
       sample: { ...sample, pages: sample.pages },
       pages,
       assist,
+      statement,
     };
   } finally {
     await browser.close();
