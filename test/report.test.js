@@ -159,6 +159,11 @@ test('in the browser: verdicts update the counts, are saved, exported, imported,
     assert.equal(await p.locator('select[data-criterion="1.4.4"]').isVisible(), false);
     assert.equal(await p.locator('[data-note-text="1.4.4"]').innerText(), 'Checked by hand');
 
+    // Internal links scroll to their section even when the hash does not navigate.
+    await p.click('nav.secciones a[href="#matriz"]');
+    const top = await p.locator('#matriz').evaluate((el) => el.getBoundingClientRect().top);
+    assert.ok(top >= 0 && top < 200, `matrix at ${top}`);
+
     // Filter: only checks with signs.
     const total = await p.locator('.comprobacion').count();
     if (!(await p.locator('#solo-indicios').isDisabled())) {

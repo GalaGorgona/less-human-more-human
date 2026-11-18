@@ -64,6 +64,22 @@
   }
   updateCounts();
 
+  // Internal links work even where the hash does not navigate (a file shown as data: or in a frame): scroll to the target ourselves.
+  document.addEventListener('click', (event) => {
+    const a = event.target.closest?.('a[href^="#"]');
+    if (!a || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const id = decodeURIComponent(a.getAttribute('href').slice(1));
+    const target = id ? document.getElementById(id) : document.body;
+    if (!target) return;
+    event.preventDefault();
+    const sticky = $('nav.secciones');
+    const offset = sticky && getComputedStyle(sticky).position === 'sticky' ? sticky.offsetHeight + 8 : 0;
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - offset, behavior: 'auto' });
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+    try { history.replaceState(null, '', `#${id}`); } catch { /* data: or sandboxed frame */ }
+  });
+
   const only = $('#solo-indicios');
   function filterChecks() {
     const items = $$('.comprobacion');
