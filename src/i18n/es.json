@@ -423,7 +423,7 @@
   "matrix.verdict.fail": "No cumple",
   "matrix.verdict.possible": "Posible fallo",
   "matrix.verdict.pending": "Pendiente",
-  "matrix.verdict.na": "No aplica (pendiente de confirmar)",
+  "matrix.verdict.na": "No aplica (pendiente)",
   "matrix.verdict.pass": "Cumple",
   "matrix.automation.yes": "Automático",
   "matrix.automation.partial": "Automático en parte",
@@ -669,5 +669,6 @@
   "report.repository": "Repositorio",
   "cli.html_saved": "Informe guardado en {file}",
   "cli.html_images_folder": "Las capturas pesan demasiado para ir dentro del informe ({size}), así que report.html usa las carpetas screenshots e images: mantenlas junto a él si lo mueves o lo envías.",
-  "report.page_tags": "Etiquetas de la página"
+  "report.page_tags": "Etiquetas de la página",
+  "report.sample_pages_title": "Páginas de la muestra"
 }

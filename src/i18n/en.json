@@ -423,7 +423,7 @@
   "matrix.verdict.fail": "Does not meet",
   "matrix.verdict.possible": "Possible failure",
   "matrix.verdict.pending": "Pending",
-  "matrix.verdict.na": "Not applicable (to be confirmed)",
+  "matrix.verdict.na": "Not applicable (pending)",
   "matrix.verdict.pass": "Meets",
   "matrix.automation.yes": "Automatic",
   "matrix.automation.partial": "Partly automatic",
@@ -669,5 +669,6 @@
   "report.repository": "Repository",
   "cli.html_saved": "Report saved in {file}",
   "cli.html_images_folder": "The screenshots are too big to go inside the report ({size}), so report.html uses the screenshots and images folders: keep them next to it when you move or send it.",
-  "report.page_tags": "Page tags"
+  "report.page_tags": "Page tags",
+  "report.sample_pages_title": "Pages in the sample"
 }

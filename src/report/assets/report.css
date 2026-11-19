@@ -221,3 +221,5 @@ a.url { font-weight: 500; }
 details .lista-simple { margin-top: var(--e-4); }
 
 .lista-paginas a.url { font-weight: 700; }
+
+.nota-muestra { margin: var(--e-3) 0; max-width: 52rem; }

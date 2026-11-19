@@ -146,6 +146,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
   const methodLine = data.mode === 'page' ? 'report.summary_page' : data.mode === 'urls' ? 'report.summary_urls' : sample.sitemapFound ? 'report.summary_sitemap' : 'report.summary_menu';
   const pagesPhrase = t.plural('report.pages_count', analysed.length);
   const warnLines = [];
+  let flatNote = null;
   if (data.mode === 'site') {
     warnLines.push(sample.sitemapFound ? t('cli.sitemap_found', { count: sample.candidates, files: sample.sitemaps?.length ?? 0 }) : t('cli.no_sitemap', { count: sample.candidates }));
     warnLines.push(sample.robots === 'respected' ? t('cli.robots_respected') : t('cli.robots_ignored'));
@@ -155,7 +156,8 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
     if (w.code === 'mandatory-limit') {
       const names = w.detail.map((k) => (k === 'not-found' ? t('reason.not-found') : t(`reason.mandatory.${k}`))).join(', ');
       warnLines.push(t.plural('warn.mandatory-limit', w.detail.length, { pages: names }));
-    } else warnLines.push(w.code === 'mandatory-missing' ? t(`warn.mandatory-missing.${w.detail}`) : t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
+    } else if (w.code === 'flat-urls') flatNote = t('warn.flat-urls');
+    else warnLines.push(w.code === 'mandatory-missing' ? t(`warn.mandatory-missing.${w.detail}`) : t(`warn.${w.code}`, { url: w.url ?? '', detail: w.detail ?? '' }));
   }
   const pageOutcome = (page) => {
     if (page.skipped) return t(`skip.${page.skipped.code}`, { target: page.skipped.target ?? '' });
@@ -174,6 +176,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
   const templates = (analysis.summary.byScope.global ?? 0) + (analysis.summary.byScope.type ?? 0);
   const counts = matrix.counts;
   const datoBoxes = VERDICTS.map((v) => `<li class="dato">${chip(v, t(`matrix.verdict.${v}`))}<b data-count="${v}">${counts[v]}</b><small>${esc(t(`report.matrix_caption.${v}`))}</small></li>`).join('');
+  const eyeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const alertIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.25"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg>';
   const summary = section('resumen', 1, t('report.nav.resumen'), `
       <p class="lectura">${x(methodLine, { pages: pagesPhrase, viewports: viewportsText })}<br><em>${esc(t('report.summary_note'))}</em></p>
@@ -189,7 +192,9 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
       </div>
       <details>
         <summary class="cabecera-seccion">${esc(t('report.sample_summary', { count: data.pages.length }))}</summary>
-        ${warnLines.length ? `<ul class="lista-simple">${warnLines.map((l) => `<li>${boldKey(l)}</li>`).join('')}</ul>` : ''}
+        ${warnLines.length ? warnLines.map((l) => `<p class="nota-muestra">${boldKey(l)}</p>`).join('') : ''}
+        ${flatNote ? `<p class="aviso suave" role="note">${eyeIcon}<span>${esc(flatNote)}</span></p>` : ''}
+        <h3 class="sub">${esc(t('report.sample_pages_title'))}</h3>
         ${pageList}
       </details>`);
 
