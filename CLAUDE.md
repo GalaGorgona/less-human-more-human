@@ -53,6 +53,8 @@ Una herramienta de línea de comandos que audita la accesibilidad de una web y g
 - Cálculo de emisiones de CO2.
 - Rastreo completo de la web siguiendo enlaces (en la v0.1 solo sitemap, o el menú y el pie de la URL si no hay sitemap).
 - Análisis de páginas que requieren iniciar sesión.
+- Detectar el tipo de web (tienda, hotel, blog, corporativa, mixta) con schema.org, la plataforma, las URLs y los componentes, para proponer el camino crítico cuando no se indica `--critical` y priorizar los hallazgos de ese recorrido. Nunca para ocultar secciones del informe.
+- Medir el consumo de energía de un análisis, para el caso de estudio.
 
 ---
 
