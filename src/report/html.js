@@ -263,11 +263,14 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
         ${examples.length > 1 ? `<details><summary>${esc(t.plural('report.examples_rest', examples.length - 1, { count: examples.length - 1 }))}</summary>${examples.slice(1).join('')}</details>` : ''}
       </article>`;
   };
-  const groups = LEVELS.map((level) => {
-    const list = findings.filter((f) => f.impact === level);
-    if (!list.length) return '';
-    return `<h3 class="grupo">${esc(t(`report.level_plural.${level}`))} <span class="meta">${esc(t.plural('report.findings_count', list.length))}</span></h3>${list.map(findingHtml).join('')}`;
-  }).join('');
+  // One panel per severity, with a tab selector on top (the script shows the tabs and hides the other panels; without it every panel is visible).
+  const levelsWithFindings = LEVELS.filter((level) => findings.some((f) => f.impact === level));
+  const groups = `<div class="hallazgos-tabs" data-tabs>
+    <div role="tablist" class="gravedad" aria-label="${esc(t('report.severity_tabs'))}" hidden>${levelsWithFindings.map((level, i) => `<button type="button" role="tab" class="gravedad-tab" id="tab-${level}" aria-controls="panel-${level}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${esc(t(`report.level_plural.${level}`))} <span class="cuenta">${findings.filter((f) => f.impact === level).length}</span></button>`).join('')}</div>
+    ${levelsWithFindings.map((level) => {
+      const list = findings.filter((f) => f.impact === level);
+      return `<div role="tabpanel" class="panel-gravedad" id="panel-${level}" aria-labelledby="tab-${level}"><h3 class="grupo">${esc(t(`report.level_plural.${level}`))} <span class="meta">${esc(t.plural('report.findings_count', list.length))}</span></h3>${list.map(findingHtml).join('')}</div>`;
+    }).join('')}</div>`;
   const findingsSection = section('hallazgos', 3, t('report.nav.hallazgos'), findings.length ? `<p class="lectura">${x('report.findings_intro')}</p>${groups}` : `<p class="lectura">${esc(t('report.no_findings'))}</p>`);
 
   // ---- 4. Beyond WCAG

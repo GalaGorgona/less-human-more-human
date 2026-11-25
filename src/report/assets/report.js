@@ -203,6 +203,7 @@
   let reviewRefresh = null;
   if (dialog && typeof dialog.showModal === 'function' && checks.length) {
     const el = (id) => $(`#${id}`, dialog);
+    const DECISION_KEYS = ['fail', 'pass', 'na', 'pending'];
     const decidedCount = () => checks.filter((c) => { const d = decisionOf(c.id); return d && d !== 'pending'; }).length;
     function show(index) {
       current = Math.max(0, Math.min(checks.length - 1, index));
@@ -228,7 +229,12 @@
       block.querySelectorAll('[aria-controls]').forEach((n) => n.setAttribute('aria-controls', `rev-${n.getAttribute('aria-controls')}`));
       const confirm = $('button[data-confirm]', block);
       if (confirm) confirm.addEventListener('click', () => { setDecision(c.id, confirmOf[c.proposal]); advance(); });
-      for (const radio of $$('input[data-decision]', block)) radio.addEventListener('change', () => setDecision(c.id, radio.value));
+      for (const radio of $$('input[data-decision]', block)) {
+        radio.addEventListener('change', () => setDecision(c.id, radio.value));
+        const n = DECISION_KEYS.indexOf(radio.value) + 1;
+        radio.setAttribute('aria-keyshortcuts', String(n));
+        const hint = document.createElement('kbd'); hint.setAttribute('aria-hidden', 'true'); hint.textContent = n; radio.parentElement.append(' ', hint);
+      }
       wireChange(block);
       const panel = $('.cambiar-panel', block);
       if (panel) { panel.hidden = false; $('button[data-change]', block)?.setAttribute('aria-expanded', 'true'); }
@@ -244,6 +250,8 @@
       box.append(nav);
       refreshProgress();
       $('.rev-prueba', dialog).scrollTop = 0;
+      // Keep the keyboard where the decision is: the heading of the check, so the next key press (1-4, C, S) works and it is announced.
+      const heading = el('rev-decision-t'); heading.tabIndex = -1; heading.focus({ preventScroll: true });
     }
     function refreshProgress() {
       const done = decidedCount();
@@ -263,17 +271,56 @@
     });
     el('rev-salir').addEventListener('click', () => dialog.close());
     dialog.addEventListener('keydown', (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input, textarea, select')) return;
+      // Radios and buttons keep their own keys; only text fields and selects swallow the shortcuts.
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input:not([type=radio]):not([type=checkbox]), textarea, select')) return;
       const key = event.key.toLowerCase();
       const c = checks[current];
+      const onRadio = !!event.target.matches?.('input[type=radio]');
       if (key === 'c' && c && $('button[data-confirm]', el('rev-decision'))) { event.preventDefault(); $('button[data-confirm]', el('rev-decision')).click(); }
+      else if (c && ['1', '2', '3', '4'].includes(key)) { event.preventDefault(); setDecision(c.id, DECISION_KEYS[Number(key) - 1]); advance(); }
+      else if (key === 'enter' && onRadio) { event.preventDefault(); advance(); }
       else if (key === 'v') { event.preventDefault(); const panel = $('.cambiar-panel', el('rev-decision')); if (panel) panel.hidden = false; $('input[data-decision]', el('rev-decision'))?.focus(); }
-      else if (key === 's' || key === 'j' || key === 'arrowright') { event.preventDefault(); show(current + 1); }
-      else if (key === 'k' || key === 'arrowleft') { event.preventDefault(); show(current - 1); }
+      else if (key === 's' || key === 'j' || (key === 'arrowright' && !onRadio)) { event.preventDefault(); show(current + 1); }
+      else if (key === 'k' || (key === 'arrowleft' && !onRadio)) { event.preventDefault(); show(current - 1); }
     });
   } else {
     $('#iniciar-revision')?.setAttribute('hidden', '');
   }
+
+  // ---- Findings by severity: a tab selector (arrows, Home and End move between tabs); the panel that is not selected is hidden.
+  const tabsRoot = $('[data-tabs]');
+  const tabs = tabsRoot ? $$('[role=tab]', tabsRoot) : [];
+  function selectTab(tab, focus = false) {
+    for (const other of tabs) {
+      const on = other === tab;
+      other.setAttribute('aria-selected', String(on));
+      other.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(other.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
+    }
+    if (focus) tab.focus();
+  }
+  if (tabs.length) {
+    $('[role=tablist]', tabsRoot).hidden = false;
+    for (const h of $$('.grupo', tabsRoot)) h.classList.add('sr-only');
+    selectTab(tabs[0]);
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => selectTab(tab));
+      tab.addEventListener('keydown', (event) => {
+        const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+        if (to === undefined) return;
+        event.preventDefault();
+        selectTab(tabs[to], true);
+      });
+    });
+  }
+  // A link to a finding inside a hidden panel opens that panel first.
+  function revealPanel(target) {
+    const panel = target?.closest?.('[role=tabpanel]');
+    if (panel?.hidden) { const tab = tabs.find((t) => t.getAttribute('aria-controls') === panel.id); if (tab) selectTab(tab); }
+  }
+  if (location.hash.length > 1) { try { revealPanel(document.getElementById(decodeURIComponent(location.hash.slice(1)))); } catch { /* ignore */ } }
+  window.addEventListener('hashchange', () => { try { revealPanel(document.getElementById(decodeURIComponent(location.hash.slice(1)))); } catch { /* ignore */ } });
 
   // Internal links work even where the hash does not navigate (a file shown as data: or in a frame): scroll to the target ourselves.
   document.addEventListener('click', (event) => {
@@ -283,6 +330,7 @@
     const target = id ? document.getElementById(id) : document.body;
     if (!target) return;
     event.preventDefault();
+    revealPanel(target);
     const sticky = $('nav.secciones');
     const offset = sticky && getComputedStyle(sticky).position === 'sticky' ? sticky.offsetHeight + 8 : 0;
     window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - offset, behavior: 'auto' });

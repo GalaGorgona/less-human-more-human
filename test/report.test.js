@@ -325,3 +325,50 @@ test('in the browser: every check has a proposal, "Confirm" and "Change" reach t
     await browser.close();
   }
 });
+
+test('in the browser: findings are split into severity tabs, and review mode can be completed with the keyboard alone', async () => {
+  const browser = await chromium.launch();
+  try {
+    const p = await (await browser.newContext()).newPage();
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`file://${dir('report.html')}`);
+
+    // Tabs: one panel visible at a time, arrows move between tabs.
+    const tabs = p.locator('[role=tab]');
+    const n = await tabs.count();
+    assert.ok(n >= 1);
+    assert.equal(await p.locator('[role=tabpanel]:visible').count(), 1);
+    if (n > 1) {
+      await tabs.first().focus();
+      await p.keyboard.press('ArrowRight');
+      assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
+      assert.equal(await p.locator('[role=tabpanel]:visible').count(), 1);
+      assert.equal(await p.locator('[role=tabpanel]:visible').getAttribute('id'), await tabs.nth(1).getAttribute('aria-controls'));
+      await p.keyboard.press('Home');
+      assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
+    }
+
+    // Review mode with no mouse: open it from the keyboard, decide with 2 (meets), with C, and with the radios + Enter.
+    await p.locator('#iniciar-revision').focus();
+    await p.keyboard.press('Enter');
+    assert.equal(await p.locator('dialog#revision').evaluate((d) => d.open), true);
+    const idOf = () => p.locator('#rev-decision [data-decision]').first().getAttribute('data-decision');
+    const first = await idOf();
+    await p.keyboard.press('2');
+    assert.notEqual(await idOf(), first, '2 decides "meets" and moves to the next check');
+    assert.equal(await p.evaluate((id) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('lhmh:'))))?.decisions?.[id]?.decision, first), 'pass');
+    const second = await idOf();
+    await p.keyboard.press('v');
+    await p.keyboard.press('ArrowDown'); // radios: arrows choose (focus starts on the first radio, "does not meet")
+    await p.keyboard.press('Enter');
+    assert.notEqual(await idOf(), second, 'Enter on a radio moves to the next check');
+    const decided = await p.evaluate((id) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('lhmh:')))).decisions[id].decision, second);
+    assert.equal(decided, 'pass');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'rev-decision-t', 'focus stays on the decision so the next key works');
+    await p.keyboard.press('Escape');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
