@@ -289,3 +289,11 @@ th.crit { position: relative; padding-left: 2rem; }
 .botones-decision > .cambiar-boton { background: transparent; color: var(--texto); border: 1px solid var(--texto); border-radius: var(--radio-caja); }
 .botones-decision > button + .cambiar-boton { border-left-width: 0; border-radius: 0 var(--radio-caja) var(--radio-caja) 0; }
 .botones-decision > .cambiar-boton:hover { background: var(--acento); color: var(--negro); border-color: var(--acento); }
+
+/* Modo oscuro: texto secundario con más contraste (AAA) y controles nativos oscuros */
+:root { color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --texto-suave: #C9C9C2; } .cabecera { --texto-suave: #2B2B28; } }
+.matriz-enlace { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: var(--e-1) var(--e-3); align-items: baseline; font-size: var(--txt-sm); }
+.matriz-enlace a { font-weight: 500; }
+tr:target > th, tr:target > td { background: color-mix(in srgb, var(--acento) 18%, transparent); }
+.cambiar-boton > span { margin-left: .3rem; }

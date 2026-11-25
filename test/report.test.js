@@ -279,6 +279,18 @@ test('in the browser: every check has a proposal, "Confirm" and "Change" reach t
     await review.locator('input[data-decision][value="pending"]').check();
     assert.equal(await p.locator('select[data-criterion="1.3.2"]').inputValue(), 'pending');
 
+    // Each check links to its criteria in the matrix and shows the verdict they have now; the switch turns the carry-over off.
+    const link = review.locator('a[data-crit="1.3.2"]');
+    assert.equal(await link.getAttribute('href'), '#m-1-3-2');
+    assert.equal(await p.locator('#m-1-3-2').count(), 1, 'the matrix row has the id the link points to');
+    await review.locator('input[data-decision][value="fail"]').check();
+    assert.match(await link.innerText(), /1\.3\.2 · Does not meet/);
+    await p.uncheck('#pasar-matriz');
+    assert.equal(await p.locator('select[data-criterion="1.3.2"]').inputValue(), 'pending', 'switch off: the matrix keeps its own verdict');
+    await p.check('#pasar-matriz');
+    assert.equal(await p.locator('select[data-criterion="1.3.2"]').inputValue(), 'fail');
+    await review.locator('input[data-decision][value="pending"]').check();
+
     // Confirm: a "no signs" proposal becomes "meets" only when the person confirms it, and only if every check of the criterion is decided.
     const noSigns = p.locator('article:has(.propuesta[data-proposal="no-signs"])').first();
     if (await noSigns.count()) {

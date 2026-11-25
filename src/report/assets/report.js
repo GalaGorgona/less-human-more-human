@@ -5,10 +5,10 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const KEY = `lhmh:${data.url}`;
-  let state = { verdicts: {}, checks: {}, env: {}, decisions: {} };
+  let state = { verdicts: {}, checks: {}, env: {}, decisions: {}, sync: true };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && typeof saved === 'object') state = { verdicts: saved.verdicts ?? {}, checks: saved.checks ?? {}, env: saved.env ?? {}, decisions: saved.decisions ?? {} };
+    if (saved && typeof saved === 'object') state = { verdicts: saved.verdicts ?? {}, checks: saved.checks ?? {}, env: saved.env ?? {}, decisions: saved.decisions ?? {}, sync: saved.sync !== false };
   } catch { /* no storage: the report still works */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } };
 
@@ -31,6 +31,20 @@
     const incomplete = counts.pending > 0;
     for (const el of $$('[data-incomplete]')) el.hidden = !incomplete;
     for (const el of $$('[data-complete]')) el.hidden = incomplete;
+    paintMatrixLinks();
+  }
+
+  // Under each check, the criteria it covers in the matrix with their verdict right now (or how many checks are still undecided).
+  function paintMatrixLinks() {
+    for (const link of $$('a[data-crit]')) {
+      const id = link.dataset.crit;
+      const select = $(`select[data-criterion="${id}"]`);
+      const out = $('[data-crit-state]', link);
+      if (!select || !out) continue;
+      const missing = (data.checks ?? []).filter((c) => c.wcag.includes(id) && !decisionOf(c.id)).length;
+      const shown = select.dataset.confirmed || !missing ? '' : ` (${data.text.missing.replace('{count}', missing)})`;
+      out.textContent = ` · ${select.selectedOptions[0]?.textContent ?? ''}${shown}`;
+    }
   }
 
   // A criterion is filled in when the person has chosen a verdict (by hand or by deciding its checks) and written a note.
@@ -103,6 +117,7 @@
   function autoVerdict(criterion, select) {
     const covering = checks.filter((c) => c.wcag.includes(criterion));
     const decisions = covering.map((c) => decisionOf(c.id));
+    if (!state.sync) return null;
     if (decisions.includes('fail')) return 'fail';
     if (select.dataset.locked === 'true') return null;
     if (covering.length && decisions.every((d) => d === 'pass' || d === 'na')) return decisions.includes('pass') ? 'pass' : 'na';
@@ -148,13 +163,18 @@
     if (typeof reviewRefresh === 'function') reviewRefresh();
   }
   for (const c of checks) paintDecision(c.id);
+  const syncBox = $('#pasar-matriz');
+  if (syncBox) {
+    syncBox.checked = state.sync;
+    syncBox.addEventListener('change', () => { state.sync = syncBox.checked; save(); syncCriteria([...new Set(checks.flatMap((c) => c.wcag))]); updateCounts(); });
+  }
   syncCriteria([...new Set(checks.flatMap((c) => c.wcag))]);
   // "Change" opens the panel with the four decisions; the button says whether it is open.
   function wireChange(root) {
     const button = $('button[data-change]', root);
     const panel = $('.cambiar-panel', root);
     if (!button || !panel) return;
-    button.addEventListener('click', () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', String(!panel.hidden)); button.lastElementChild.textContent = panel.hidden ? ' +' : ' −'; if (!panel.hidden) $('input', panel).focus(); });
+    button.addEventListener('click', () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', String(!panel.hidden)); button.lastElementChild.textContent = panel.hidden ? '+' : '−'; if (!panel.hidden) $('input', panel).focus(); });
   }
   for (const block of $$('.propuesta')) wireChange(block);
   for (const radio of $$('input[data-decision]')) radio.addEventListener('change', () => setDecision(radio.dataset.decision, radio.value));
@@ -287,7 +307,7 @@
   }
 
   $('#exportar')?.addEventListener('click', () => {
-    const out = { tool: 'less-human-more-human', url: data.url, scannedAt: data.scannedAt, exportedAt: new Date().toISOString(), verdicts: state.verdicts, decisions: state.decisions, checks: state.checks, env: state.env };
+    const out = { tool: 'less-human-more-human', url: data.url, scannedAt: data.scannedAt, exportedAt: new Date().toISOString(), verdicts: state.verdicts, decisions: state.decisions, sync: state.sync, checks: state.checks, env: state.env };
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'lhmh-verdicts.json' });
     document.body.append(link);
