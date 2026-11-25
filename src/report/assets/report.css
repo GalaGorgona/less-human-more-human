@@ -237,3 +237,32 @@ details.checklist[open] > summary { padding-bottom: 0; }
 details.checklist ul { list-style: none; padding: 0 0 var(--e-4); margin: var(--e-3) 0 0; display: grid; gap: var(--e-2); }
 details.checklist li { padding-left: 1.1rem; position: relative; }
 details.checklist li::before { content: ''; position: absolute; left: 0; top: .6em; width: .4rem; height: .4rem; background: var(--texto); border-radius: 1px; }
+
+/* Propuestas, decisiones y modo revisión */
+.sesion { margin-top: var(--e-8); }
+.paginas-sesion { margin-bottom: var(--e-4); }
+.propuesta { border: 1px solid var(--linea); border-radius: var(--radio-caja); padding: var(--e-3) var(--e-4); background: var(--fondo-elevado); }
+.propuesta p { margin: 0 0 var(--e-2); }
+.prop { display: inline-block; padding: .1rem .5rem; border-radius: var(--radio-caja); font-weight: 600; font-size: var(--txt-sm); border: 1px solid var(--linea-fuerte); }
+.prop-fail { background: var(--texto); color: var(--fondo); }
+.prop-review { border-style: dashed; }
+.decision-fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+details.cambiar { border: 0; padding: 0; }
+details.cambiar > summary { display: inline-block; cursor: pointer; padding: .75rem 1.1rem; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-caja); font: 500 var(--txt-sm)/1 var(--fuente); list-style: none; }
+details.cambiar > summary::-webkit-details-marker { display: none; }
+details.cambiar fieldset { border: 0; padding: var(--e-2) 0 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-4); }
+.comprobacion[data-decided="true"] > h4 { text-decoration: none; }
+dialog.revision { width: min(96vw, 78rem); max-height: 94vh; padding: 0; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-caja); background: var(--fondo); color: var(--texto); }
+dialog.revision::backdrop { background: rgba(0, 0, 0, .6); }
+.rev-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3) var(--e-6); padding: var(--e-3) var(--e-6); border-bottom: 1px solid var(--linea); }
+.rev-cabecera h2 { margin: 0; font-size: var(--txt-md); }
+.rev-cabecera .secundario { margin-left: auto; }
+.rev-progreso { display: flex; align-items: center; gap: var(--e-4); padding: var(--e-3) var(--e-6); border-bottom: 1px solid var(--linea); }
+.rev-progreso progress { flex: 1; height: .5rem; accent-color: var(--texto); }
+.rev-cuerpo { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); max-height: 70vh; }
+.rev-prueba { padding: var(--e-6); overflow: auto; border-right: 1px solid var(--linea); max-height: 70vh; }
+.rev-decision { padding: var(--e-6); overflow: auto; max-height: 70vh; }
+.rev-decision h3, .rev-prueba h3 { margin-top: 0; font-size: var(--txt-md); }
+.rev-atajos { padding: var(--e-3) var(--e-6); border-top: 1px solid var(--linea); margin: 0; }
+@media (max-width: 52rem) { .rev-cuerpo { grid-template-columns: 1fr; max-height: none; } .rev-prueba { border-right: 0; max-height: none; } dialog.revision { max-height: 98vh; overflow: auto; } }
+@media print { dialog.revision { display: none !important; } #iniciar-revision, .propuesta { display: none !important; } }

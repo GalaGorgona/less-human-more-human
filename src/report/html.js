@@ -362,6 +362,20 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     const key = `manual.${c.group === 'review' ? 'review' : c.id}.steps`;
     return `<details class="checklist" style="grid-column:1/-1"><summary>${esc(t('report.checklist'))}</summary><ul>${t(key).split('\n').map((step) => `<li>${xs(step)}</li>`).join('')}</ul></details>`;
   };
+  // What the tool proposes for a check: a failure (it found signs), "no signs" (it found none, which proves nothing) or "needs your review".
+  // It never proposes that something meets the criterion: only the person can confirm that.
+  const proposalOf = (c) => (c.group === 'review' ? 'review' : c.assist?.verdict === 'signs' ? 'fail' : c.assist?.verdict === 'no-signs' ? 'no-signs' : 'review');
+  const decisionBlock = (c) => {
+    const proposal = proposalOf(c);
+    const radios = ['fail', 'pass', 'na', 'pending'].map((v) => `<label><input type="radio" name="dec-${slugId(c.id)}" value="${v}" data-decision="${esc(c.id)}"> ${esc(t(`report.decision.${v}`))}</label>`).join('');
+    return `<div class="propuesta" data-proposal="${proposal}" style="grid-column:1/-1">
+            <p><strong>${esc(t('report.proposal.label'))}</strong> <span class="prop prop-${proposal}">${esc(t(`report.proposal.${proposal}`))}</span> ${esc(t(`report.proposal.reason_${proposal}`))}</p>
+            <div class="decision-fila">
+              ${proposal === 'review' ? '' : `<button type="button" data-confirm="${esc(c.id)}">${esc(t('report.confirm'))}</button>`}
+              <details class="cambiar"><summary>${esc(t('report.change'))}</summary><fieldset><legend class="sr-only">${esc(t('report.decision_for', { name: checkName(c) }))}</legend>${radios}</fieldset></details>
+              <span class="meta" data-decision-text="${esc(c.id)}" role="status"></span>
+            </div></div>`;
+  };
   const checkHtml = (c, sessionPages = []) => {
     const id = `c-${slugId(c.id)}`;
     const a = c.assist;
@@ -370,10 +384,11 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     const meta = [c.wcag.length ? `WCAG ${c.wcag.join(' · ')}` : '', checkReason(c)].filter(Boolean).join(' · ');
     const reviewExamples = c.examples ? `<div class="evidencia"><h5>${esc(t('report.ev.review_elements'))}</h5>${c.examples.map((ex) => `<div class="ejemplo"><code class="sel">${esc(ex.selector)}</code><pre>${esc(ex.html)}</pre></div>`).join('')}</div>` : '';
     return `
-        <article class="comprobacion" id="${id}" data-signs="${a?.verdict === 'signs'}" aria-labelledby="${id}-t">
+        <article class="comprobacion" id="${id}" data-signs="${a?.verdict === 'signs'}" data-check-id="${esc(c.id)}" aria-labelledby="${id}-t">
           <h4 id="${id}-t"><label><input type="checkbox" data-check="${esc(c.id)}"> ${esc(checkName(c))}</label></h4>
           ${a ? chip(verdict, t(`assist.verdict.${a.verdict}`), symbol) : '<span></span>'}
           <p class="meta">${esc(meta)}</p>
+          ${decisionBlock(c)}
           <div class="lectura" style="grid-column:1/-1"><p><strong>${esc(t('report.check_do'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.do`, vars))}</p><p><strong>${esc(t('report.check_expect'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.expect`, vars))}</p></div>
           ${checklist(c)}
           ${evidence(c)}${reviewExamples}
@@ -400,11 +415,24 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
         <p>${x('report.manual_intro_2')}</p>
       </div>
       <div class="herramientas">
+        <button type="button" id="iniciar-revision">${esc(t('report.review.start'))}</button>
         <label class="interruptor"><input type="checkbox" id="solo-indicios"${hasSigns ? '' : ' disabled'}> ${esc(t('report.filter_signs'))}</label>
         <span class="meta" id="cuenta-filtro" role="status"></span>
       </div>
       ${renderGroups(openChecks)}
       ${cleanChecks.length ? `<details class="plegable" id="sin-indicios"><summary>${esc(t.plural('report.clean_checks', cleanChecks.length, { count: cleanChecks.length }))}</summary><div class="cuerpo-plegado">${renderGroups(cleanChecks)}</div></details>` : ''}`);
+
+  // Review mode: one check at a time (the content is built by report.js from the checks above).
+  const reviewDialog = `<dialog id="revision" aria-labelledby="rev-titulo" class="revision">
+  <div class="rev-cabecera"><h2 id="rev-titulo">${esc(t('report.review.title'))}</h2><span class="meta" id="rev-sesion"></span>
+    <span class="meta" id="rev-contador"></span><button type="button" id="rev-salir" class="secundario">${esc(t('report.review.close'))}</button></div>
+  <div class="rev-progreso"><progress id="rev-barra" value="0" max="1" aria-label="${esc(t('report.review.progress_label'))}"></progress><span class="meta" id="rev-hechas" role="status"></span></div>
+  <div class="rev-cuerpo">
+    <section class="rev-prueba" aria-labelledby="rev-prueba-t" tabindex="0"><h3 id="rev-prueba-t">${esc(t('report.review.evidence'))}</h3><div id="rev-prueba"></div></section>
+    <section class="rev-decision" aria-labelledby="rev-decision-t"><h3 id="rev-decision-t"></h3><div id="rev-decision"></div></section>
+  </div>
+  <p class="meta rev-atajos">${esc(t('report.review.shortcuts'))}</p>
+</dialog>`;
 
   // ---- 6. Coverage matrix
   const originText = (row) => {
@@ -423,7 +451,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     return `<tr>
           <th scope="row">${esc(row.id)} <small>${esc(n.name ?? '')} · ${esc(row.level)} · ${esc(t(`matrix.automation.${row.automation}`))}</small></th>
           <td><span data-chip="${row.id}">${chip(row.verdict, t(`matrix.verdict.${row.verdict}`))}</span>
-            <div class="edicion"><label class="meta" for="v-${slugId(row.id)}">${esc(t('report.verdict_for', { id: row.id }))}</label><select id="v-${slugId(row.id)}" data-criterion="${row.id}">${options}</select></div></td>
+            <div class="edicion"><label class="meta" for="v-${slugId(row.id)}">${esc(t('report.verdict_for', { id: row.id }))}</label><select id="v-${slugId(row.id)}" data-criterion="${row.id}"${row.sources.findings.length || row.sources.related.length ? ' data-locked="true"' : ''}>${options}</select></div></td>
           <td>${originText(row)}</td>
           <td><div class="edicion"><label class="meta" for="n-${slugId(row.id)}">${esc(t('report.note_for', { id: row.id }))}</label><input type="text" id="n-${slugId(row.id)}" data-note="${row.id}"></div><span class="solo-lectura" data-note-text="${row.id}"></span></td>
         </tr>`;
@@ -516,7 +544,8 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     url: data.url, scannedAt: data.scannedAt,
     verdicts: Object.fromEntries(VERDICTS.map((v) => [v, { symbol: SYMBOLS[v], label: t(`matrix.verdict.${v}`), html: chipLabel(t(`matrix.verdict.${v}`)) }])),
     auditor,
-    text: { summary_exported: t('report.summary_exported'), showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
+    checks: manual.checks.map((c) => ({ id: c.id, anchor: `c-${slugId(c.id)}`, name: checkName(c), session: c.session, sessionName: t(`manual.session.${c.session}`), wcag: c.wcag, proposal: proposalOf(c) })),
+    text: { review_progress: t('report.review.progress'), review_prev: t('report.review.prev'), review_skip: t('report.review.skip'), review_done: t('report.review.done'), review_none: t('report.review.none'), decided: t('report.decided'), undecided: t('report.undecided'), decisions: Object.fromEntries(['fail', 'pass', 'na', 'pending'].map((v) => [v, t(`report.decision.${v}`)])), summary_exported: t('report.summary_exported'), showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
   };
   const json = JSON.stringify(clientData).replace(/</g, '\\u003c');
   // The client summary, ready to be filled in with the person's verdicts and downloaded from the matrix section.
@@ -541,6 +570,7 @@ ${start}
 ${findingsSection}
 ${beyondSection}
 ${manualSection}
+${reviewDialog}
 ${matrixSection}
 ${notAudited}
 ${weightSection}

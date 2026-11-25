@@ -5,23 +5,28 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const KEY = `lhmh:${data.url}`;
-  let state = { verdicts: {}, checks: {}, env: {} };
+  let state = { verdicts: {}, checks: {}, env: {}, decisions: {} };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && typeof saved === 'object') state = { verdicts: saved.verdicts ?? {}, checks: saved.checks ?? {}, env: saved.env ?? {} };
+    if (saved && typeof saved === 'object') state = { verdicts: saved.verdicts ?? {}, checks: saved.checks ?? {}, env: saved.env ?? {}, decisions: saved.decisions ?? {} };
   } catch { /* no storage: the report still works */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } };
 
   const chip = (v) => `<span class="v v-${v}"><b aria-hidden="true">${data.verdicts[v].symbol}</b> <span class="v-t">${data.verdicts[v].html}</span></span>`;
   const say = (msg) => { const el = $('#io-status'); if (el) el.textContent = msg; };
 
-  function updateCounts() {
+  // A "not applicable" nobody has touched is still waiting for a person: it counts as to review.
+  function countVerdicts() {
     const counts = { fail: 0, possible: 0, pending: 0, na: 0, pass: 0 };
-    // A "not applicable" nobody has touched is still waiting for a person: it counts as to review.
     for (const select of $$('select[data-criterion]')) {
       const untouched = select.value === 'na' && select.querySelector('option[selected]')?.value === 'na' && !select.dataset.confirmed;
       counts[untouched ? 'pending' : select.value]++;
     }
+    return counts;
+  }
+
+  function updateCounts() {
+    const counts = countVerdicts();
     for (const el of $$('[data-count]')) el.textContent = counts[el.dataset.count];
     const incomplete = counts.pending > 0;
     for (const el of $$('[data-incomplete]')) el.hidden = !incomplete;
@@ -42,10 +47,12 @@
   }
 
   for (const select of $$('select[data-criterion]')) {
+    if (state.verdicts[select.dataset.criterion]?.verdict) select.dataset.confirmed = '1';
     applyCriterion(select.dataset.criterion);
     select.addEventListener('change', () => {
       const id = select.dataset.criterion;
-      state.verdicts[id] = { ...state.verdicts[id], verdict: select.value };
+      state.verdicts[id] = { ...state.verdicts[id], verdict: select.value, auto: false };
+      select.dataset.confirmed = '1';
       save(); applyCriterion(id); updateCounts();
     });
   }
@@ -66,7 +73,131 @@
     input.value = state.env[input.dataset.env] ?? '';
     input.addEventListener('input', () => { state.env[input.dataset.env] = input.value; save(); });
   }
+  // ---- Decisions on each check (proposal, confirm, change) and what they mean for the matrix.
+  // The tool proposes; the person decides. A criterion is "fail" as soon as one of its checks is, and "meets" only when every check
+  // that covers it has been decided and none fails. A criterion that axe failed stays failed, and one with related findings is never lowered.
+  const checks = data.checks ?? [];
+  const byId = Object.fromEntries(checks.map((c) => [c.id, c]));
+  const confirmOf = { fail: 'fail', 'no-signs': 'pass' };
+  const decisionOf = (id) => state.decisions[id]?.decision ?? null;
+  function autoVerdict(criterion, select) {
+    const covering = checks.filter((c) => c.wcag.includes(criterion));
+    const decisions = covering.map((c) => decisionOf(c.id));
+    if (decisions.includes('fail')) return 'fail';
+    if (select.dataset.locked === 'true') return null;
+    if (covering.length && decisions.every((d) => d === 'pass' || d === 'na')) return decisions.includes('pass') ? 'pass' : 'na';
+    return null;
+  }
+  function syncCriteria(ids) {
+    for (const id of ids) {
+      const select = $(`select[data-criterion="${id}"]`);
+      if (!select) continue;
+      const saved = state.verdicts[id] ?? {};
+      if (saved.verdict && saved.auto === false) continue; // the person chose it by hand: keep it
+      const auto = autoVerdict(id, select);
+      if (auto) { state.verdicts[id] = { ...saved, verdict: auto, auto: true }; select.dataset.confirmed = '1'; }
+      else if (saved.auto) { const { verdict, auto: a, ...rest } = saved; state.verdicts[id] = rest; delete select.dataset.confirmed; select.value = select.querySelector('option[selected]')?.value ?? 'pending'; }
+      applyCriterion(id);
+    }
+  }
+  function paintDecision(id) {
+    const d = decisionOf(id);
+    for (const radio of $$(`input[data-decision="${id}"]`)) radio.checked = radio.value === d;
+    const text = $(`[data-decision-text="${id}"]`);
+    if (text) text.textContent = d ? data.text.decided.replace('{decision}', data.text.decisions[d]) : data.text.undecided;
+    const article = $(`.comprobacion[data-check-id="${id}"]`);
+    if (article) article.dataset.decided = d ? 'true' : 'false';
+  }
+  function setDecision(id, decision) {
+    if (decision) state.decisions[id] = { decision, at: new Date().toISOString() }; else delete state.decisions[id];
+    save(); paintDecision(id);
+    syncCriteria(byId[id]?.wcag ?? []);
+    updateCounts();
+    if (typeof reviewRefresh === 'function') reviewRefresh();
+  }
+  for (const c of checks) paintDecision(c.id);
+  syncCriteria([...new Set(checks.flatMap((c) => c.wcag))]);
+  for (const radio of $$('input[data-decision]')) radio.addEventListener('change', () => setDecision(radio.dataset.decision, radio.value));
+  for (const button of $$('button[data-confirm]')) {
+    button.addEventListener('click', () => setDecision(button.dataset.confirm, confirmOf[byId[button.dataset.confirm].proposal]));
+  }
+  save();
   updateCounts();
+
+  // ---- Review mode: one check at a time, the evidence on the left and the decision on the right.
+  const dialog = $('#revision');
+  let current = 0;
+  let reviewRefresh = null;
+  if (dialog && typeof dialog.showModal === 'function' && checks.length) {
+    const el = (id) => $(`#${id}`, dialog);
+    const decidedCount = () => checks.filter((c) => decisionOf(c.id)).length;
+    function show(index) {
+      current = Math.max(0, Math.min(checks.length - 1, index));
+      const c = checks[current];
+      const article = document.getElementById(c.anchor);
+      el('rev-sesion').textContent = c.sessionName;
+      el('rev-contador').textContent = data.text.review_progress.replace('{n}', current + 1).replace('{total}', checks.length);
+      el('rev-decision-t').textContent = c.name;
+      // The evidence: what the tool found, plus what to do and the steps. Copies of the content of the check in the list.
+      const evidence = el('rev-prueba');
+      evidence.replaceChildren();
+      for (const part of [$('.lectura', article), $('.evidencia', article), $('details.checklist', article)]) {
+        if (part) { const copy = part.cloneNode(true); copy.removeAttribute('style'); copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id')); evidence.append(copy); }
+      }
+      const detail = $('details.checklist', evidence);
+      if (detail) detail.open = true;
+      const box = el('rev-decision');
+      box.replaceChildren();
+      const block = $('.propuesta', article).cloneNode(true);
+      block.removeAttribute('style');
+      block.querySelectorAll('[name]').forEach((n) => { n.name = `rev-${n.name}`; });
+      const confirm = $('button[data-confirm]', block);
+      if (confirm) confirm.addEventListener('click', () => { setDecision(c.id, confirmOf[c.proposal]); advance(); });
+      for (const radio of $$('input[data-decision]', block)) radio.addEventListener('change', () => setDecision(c.id, radio.value));
+      const details = $('details.cambiar', block);
+      if (details) details.open = true;
+      const d = decisionOf(c.id);
+      for (const radio of $$('input[data-decision]', block)) radio.checked = radio.value === d;
+      const state_ = $('[data-decision-text]', block);
+      if (state_) state_.textContent = d ? data.text.decided.replace('{decision}', data.text.decisions[d]) : data.text.undecided;
+      box.append(block);
+      const nav = document.createElement('div');
+      nav.className = 'decision-fila';
+      for (const [label, fn] of [[data.text.review_prev, () => show(current - 1)], [data.text.review_skip, () => show(current + 1)]]) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'secundario'; b.textContent = label; b.addEventListener('click', fn); nav.append(b);
+      }
+      box.append(nav);
+      refreshProgress();
+      $('.rev-prueba', dialog).scrollTop = 0;
+    }
+    function refreshProgress() {
+      const done = decidedCount();
+      el('rev-barra').max = checks.length; el('rev-barra').value = done;
+      el('rev-hechas').textContent = data.text.review_done.replace('{done}', done).replace('{total}', checks.length);
+    }
+    function advance() {
+      const next = checks.findIndex((c, i) => i > current && !decisionOf(c.id));
+      if (next >= 0) show(next); else if (current < checks.length - 1) show(current + 1); else refreshProgress();
+    }
+    reviewRefresh = () => { if (dialog.open) refreshProgress(); };
+    $('#iniciar-revision')?.addEventListener('click', () => {
+      const first = checks.findIndex((c) => !decisionOf(c.id));
+      dialog.showModal();
+      show(first >= 0 ? first : 0);
+    });
+    el('rev-salir').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input, textarea, select')) return;
+      const key = event.key.toLowerCase();
+      const c = checks[current];
+      if (key === 'c' && c && $('button[data-confirm]', el('rev-decision'))) { event.preventDefault(); $('button[data-confirm]', el('rev-decision')).click(); }
+      else if (key === 'v') { event.preventDefault(); $('input[data-decision]', el('rev-decision'))?.focus(); }
+      else if (key === 's' || key === 'j' || key === 'arrowright') { event.preventDefault(); show(current + 1); }
+      else if (key === 'k' || key === 'arrowleft') { event.preventDefault(); show(current - 1); }
+    });
+  } else {
+    $('#iniciar-revision')?.setAttribute('hidden', '');
+  }
 
   // Internal links work even where the hash does not navigate (a file shown as data: or in a frame): scroll to the target ourselves.
   document.addEventListener('click', (event) => {
@@ -114,7 +245,7 @@
   }
 
   $('#exportar')?.addEventListener('click', () => {
-    const out = { tool: 'less-human-more-human', url: data.url, scannedAt: data.scannedAt, exportedAt: new Date().toISOString(), verdicts: state.verdicts, checks: state.checks, env: state.env };
+    const out = { tool: 'less-human-more-human', url: data.url, scannedAt: data.scannedAt, exportedAt: new Date().toISOString(), verdicts: state.verdicts, decisions: state.decisions, checks: state.checks, env: state.env };
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'lhmh-verdicts.json' });
     document.body.append(link);
@@ -128,8 +259,7 @@
   $('#exportar-resumen')?.addEventListener('click', () => {
     const template = $('#summary-template').textContent.replace(/<\\\//g, '</');
     const doc = new DOMParser().parseFromString(template, 'text/html');
-    const counts = { fail: 0, possible: 0, pending: 0, na: 0, pass: 0 };
-    for (const select of $$('select[data-criterion]')) counts[select.value]++;
+    const counts = countVerdicts();
     for (const el of doc.querySelectorAll('[data-count]')) el.textContent = counts[el.dataset.count];
     for (const el of doc.querySelectorAll('[data-incomplete]')) el.hidden = counts.pending === 0;
     for (const el of doc.querySelectorAll('[data-complete]')) el.hidden = counts.pending > 0;
@@ -159,9 +289,12 @@
         count++;
       }
       Object.assign(state.checks, parsed.checks ?? {});
+      if (parsed.decisions && typeof parsed.decisions === 'object') for (const [id, entry] of Object.entries(parsed.decisions)) if (byId[id] && ['fail', 'pass', 'na', 'pending'].includes(entry?.decision)) state.decisions[id] = { decision: entry.decision, at: entry.at };
       Object.assign(state.env, parsed.env ?? {});
       save();
-      for (const select of $$('select[data-criterion]')) applyCriterion(select.dataset.criterion);
+      for (const select of $$('select[data-criterion]')) { if (state.verdicts[select.dataset.criterion]?.verdict) select.dataset.confirmed = '1'; applyCriterion(select.dataset.criterion); }
+      for (const c of checks) paintDecision(c.id);
+      syncCriteria([...new Set(checks.flatMap((c) => c.wcag))]);
       for (const box of $$('input[data-check]')) box.checked = !!state.checks[box.dataset.check];
       for (const input of $$('input[data-env]')) input.value = state.env[input.dataset.env] ?? '';
       updateCounts();

@@ -252,3 +252,54 @@ test('images stay in the folder when they are too big to embed', async () => {
   assert.equal(tooBig.embedded, paths.length === 0);
   if (paths.length) assert.ok([...tooBig.map.values()].every((v) => /^(screenshots|images)\//.test(v)));
 });
+
+test('in the browser: every check has a proposal, "Confirm" and "Change" reach the matrix, and review mode works with the keyboard', async () => {
+  const browser = await chromium.launch();
+  try {
+    const p = await (await browser.newContext()).newPage();
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`file://${dir('report.html')}`);
+    const total = await p.locator('article.comprobacion').count();
+    assert.equal(await p.locator('.propuesta').count(), total);
+    assert.equal(await p.locator('.propuesta .prop').filter({ hasText: /^Meets$/ }).count(), 0, 'the tool never proposes "Meets"');
+
+    // Change: a check nobody could automate, set to "does not meet", fails its criteria; clearing it goes back.
+    const review = p.locator('article[data-check-id="kb-focus-order"]');
+    await review.locator('details.cambiar summary').click();
+    await review.locator('input[data-decision][value="fail"]').check();
+    assert.equal(await p.locator('select[data-criterion="1.3.2"]').inputValue(), 'fail');
+    assert.match(await review.locator('[data-decision-text]').innerText(), /Decided: Does not meet/);
+    await review.locator('input[data-decision][value="pending"]').check();
+    assert.equal(await p.locator('select[data-criterion="1.3.2"]').inputValue(), 'pending');
+
+    // Confirm: a "no signs" proposal becomes "meets" only when the person confirms it, and only if every check of the criterion is decided.
+    const noSigns = p.locator('article:has(.propuesta[data-proposal="no-signs"])').first();
+    if (await noSigns.count()) {
+      await p.locator('#sin-indicios > summary').click();
+      await noSigns.locator('button[data-confirm]').click();
+      assert.match(await noSigns.locator('[data-decision-text]').innerText(), /Decided: Meets/);
+    }
+
+    // Review mode: a dialog, one check at a time, shortcuts, progress, Escape.
+    await p.click('#iniciar-revision');
+    assert.equal(await p.locator('dialog#revision').evaluate((d) => d.open), true);
+    assert.match(await p.locator('#rev-contador').innerText(), /^Check \d+ of \d+$/);
+    const first = await p.locator('#rev-decision-t').innerText();
+    await p.keyboard.press('s');
+    assert.notEqual(await p.locator('#rev-decision-t').innerText(), first);
+    await p.keyboard.press('k');
+    assert.equal(await p.locator('#rev-decision-t').innerText(), first);
+    assert.match(await p.locator('#rev-hechas').innerText(), /^\d+ of \d+ decided$/);
+    await p.keyboard.press('v');
+    assert.equal(await p.evaluate(() => document.activeElement.matches('#rev-decision input[data-decision]')), true, 'V moves to the decision');
+    // Accessibility of the dialog while it is open.
+    const results = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    assert.deepEqual(results.violations.map((v) => v.id), []);
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator('dialog#revision').evaluate((d) => d.open), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
