@@ -119,8 +119,6 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
 <header class="cabecera">
   <div class="contenedor">
     <div class="marca">
-      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" fill="#0B0B0A"/><circle cx="16" cy="16" r="7" fill="none" stroke="#CCFF00" stroke-width="3"/></svg>
-      <span>Less Human, More Human</span>
       ${LOGO_SVG}
     </div>
     <p class="eyebrow">${esc(t('report.eyebrow'))}</p>

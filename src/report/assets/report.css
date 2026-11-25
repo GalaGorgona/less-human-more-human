@@ -27,6 +27,7 @@
   body { color: var(--texto); font: 400 var(--txt-base)/1.6 var(--fuente); -webkit-font-smoothing: antialiased; }
   h1, h2, h3, h4 { font-weight: 500; line-height: 1.1; letter-spacing: var(--track-titular); text-wrap: balance; }
   p { text-wrap: pretty; }
+  p, li, dd, td, th, summary, figcaption, label { letter-spacing: -0.02em; }
   a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; text-decoration-color: var(--linea-fuerte); }
   a:hover { text-decoration-thickness: 3px; text-decoration-color: var(--acento); }
   :focus-visible { outline: 2px solid var(--foco); outline-offset: 3px; box-shadow: 0 0 0 5px var(--foco-halo); border-radius: var(--radio-caja); }
@@ -44,9 +45,7 @@
   .cabecera { background: var(--fondo-invertido); color: var(--texto-invertido); --texto-suave: #A8A8A1; --foco: #CCFF00; padding-block: var(--e-8) var(--e-12); }
   @media (prefers-color-scheme: dark) { .cabecera { --texto-suave: #6B6B65; --foco: #0B0B0A; --foco-halo: #0B0B0A; } }
   .marca { display: flex; align-items: center; gap: var(--e-3); margin-bottom: clamp(2rem, 6vw, 5rem); }
-  .marca svg { width: 28px; height: 28px; flex-shrink: 0; }
-.marca svg.logo-gorgona { height: auto; margin-left: auto; width: clamp(5.5rem, 12vw, 7.5rem); flex-shrink: 0; }
-  .marca span { font-size: var(--txt-sm); font-weight: 500; letter-spacing: var(--track-meta); }
+.marca svg.logo-lhmh { height: auto; width: clamp(7rem, 16vw, 10rem); flex-shrink: 0; }
   .cabecera h1 { font-size: var(--txt-2xl); letter-spacing: var(--track-hero); line-height: .98; margin: var(--e-3) 0 var(--e-6); overflow-wrap: anywhere; }
   .cabecera .meta { color: var(--texto-suave); }
   .eyebrow { font-size: var(--txt-xs); font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: var(--texto-suave); }
