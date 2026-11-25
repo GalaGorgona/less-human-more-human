@@ -67,3 +67,9 @@ test('plural picks the right form and axe help uses its Spanish text when it has
   assert.equal(axeHelp({ id: 'target-size', help: 'English' }, 'es'), 'English', 'falls back when axe has no translation');
   assert.equal(axeHelp({ id: 'image-alt', help: 'English' }, 'en'), 'English');
 });
+
+test('Spanish axe help texts write "zoom", never "zum"', async () => {
+  const { axeHelp } = await import('../src/i18n/index.js');
+  assert.equal(axeHelp({ id: 'meta-viewport', help: 'Zooming and scaling must not be disabled' }, 'es'), 'No debe impedirse el zoom y la ampliación');
+  for (const id of ['meta-viewport', 'meta-viewport-large']) assert.doesNotMatch(axeHelp({ id, help: '' }, 'es'), /\bzum\b/i);
+});

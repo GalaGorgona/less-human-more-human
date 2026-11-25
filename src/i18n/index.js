@@ -36,7 +36,8 @@ export function dictionary(lang) {
 export function axeHelp(rule, lang) {
   if (lang === 'es') {
     const translated = require('axe-core/locales/es.json').rules?.[rule.id]?.help;
-    if (translated) return translated;
+    // axe's Spanish text says "zum"; we write "zoom" (user's decision, see test/i18n.test.js).
+    if (translated) return translated.replace(/\bzum\b/gi, (w) => (w[0] === 'Z' ? 'Zoom' : 'zoom'));
   }
   return rule.help;
 }
