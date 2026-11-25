@@ -307,6 +307,23 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
       case 'reflow-320':
         body = `<p>${x('report.ev.reflow', { signs: e.signs, checked: e.checked })}</p>` + e.pages.map((p) => `<p>${link(p.url)} <span class="meta">${esc(t('report.ev.scroll_width', { width: p.scrollWidth }))}</span></p>${exampleList(p.offenders, (o) => `${code(o.selector)} <span class="meta">+${o.overshoot}px</span>`)}<div class="capturas">${figure(p.screenshot, t('report.ev.reflow_shot', { url: p.url }), 'ancha')}</div>`).join('');
         break;
+      case 'zoom-200': case 'text-spacing': {
+        const kind = c.id === 'zoom-200' ? 'zoom' : 'spacing';
+        body = `<p>${x(`report.ev.${kind}`, { signs: e.signs, checked: e.checked })}</p>` + e.pages.map((p) => `<p>${link(p.url)}</p>`
+          + (p.clipped.length ? `<h5>${esc(t('report.ev.text_clipped'))}</h5>${exampleList(p.clipped, (i) => `${x('report.ev.sentence_clipped', { element: raw(`«${esc(once(i.text))}» (${code(i.selector)})`) })}`)}` : '')
+          + (p.overlapped.length ? `<h5>${esc(t('report.ev.text_overlapped'))}</h5>${exampleList(p.overlapped, (i) => `${x('report.ev.sentence_overlapped', { element: raw(`«${esc(once(i.text))}» (${code(i.selector)})`), other: raw(`«${esc(once(i.otherText))}» (${code(i.other)})`) })}`)}` : '')
+          + (p.screenshot ? `<div class="capturas">${figure(p.screenshot, t(`report.ev.${kind}_shot`, { url: p.url }), 'ancha')}</div>` : '')).join('');
+        break;
+      }
+      case 'consistency': {
+        const places = (list) => list.map((q) => `${t(`report.ev.place.${q.place}`)}: ${q.pages}`).join(' · ');
+        body = `<p>${x('report.ev.consistency', { pages: e.pages, order: e.order.length, names: e.names.length, help: e.help.length })}</p>`
+          + (e.order.length ? `<h5>${esc(t('report.ev.cons_order'))}</h5>${exampleList(e.order, (o) => `${link(o.url)} <span class="meta">${esc(t('report.ev.cons_order_found', { found: o.found.join(' · ') }))}</span>`)}` : '')
+          + (e.names.length ? `<h5>${esc(t('report.ev.cons_names'))}</h5>${exampleList(e.names, (n) => `${code(n.href)} → ${n.names.map((m) => `«${esc(m.text)}» (${m.pages})`).join(', ')}`)}` : '')
+          + (e.help.length ? `<h5>${esc(t('report.ev.cons_help'))}</h5>${exampleList(e.help, (h) => `${esc(t(`report.ev.help_kind.${h.kind}`))}: ${esc(places(h.places))}`)}` : '')
+          + `<p class="meta">${esc(t('report.ev.cons_ways', { search: e.searchPages, sitemap: e.sitemapPages }))}</p>`;
+        break;
+      }
       case 'kb-skip-link':
         body = `<p>${x('report.ev.skip', { signs: e.signs, checked: e.checked })}</p>` + pagesOnly(e.pages, (p) => t(`report.ev.skip_status.${p.status}`));
         break;

@@ -1,3 +1,4 @@
+import { probeConsistency } from './consistency.js';
 import AxeBuilder from '@axe-core/playwright';
 import { createRequire } from 'node:module';
 import { AXE_TAGS } from './axeConfig.js';
@@ -136,6 +137,7 @@ export async function scanInViewport(browser, url, name, { allowErrorStatus = fa
       result.components = components;
       if (menuOutsideNav) axe.violations.push(menuOutsideNavViolation(menuOutsideNav));
       result.title = await page.title();
+      result.consistency = await page.evaluate(probeConsistency).catch(() => null);
       result.external = await page.evaluate(probeExternal, externalPatterns).catch(() => null);
       const images = await page.evaluate(probeImages, 60).catch(() => []);
       result.weight = summariseRequests(await requests.finish(), images, result.finalUrl);

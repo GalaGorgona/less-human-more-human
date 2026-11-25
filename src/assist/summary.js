@@ -7,6 +7,8 @@ export const QUICK_GROUPS = ['keyboard', 'zoom'];
 export const QUICK_CHECKS = ['alt-quality', 'link-purpose', 'headings-outline', 'form-errors', 'form-on-input'];
 export const isEssential = (check) => QUICK_GROUPS.includes(check.group) || QUICK_CHECKS.includes(check.id);
 
+import { analyseConsistency, pageConsistency } from './consistency.js';
+
 const SIGNS = 'signs';
 const NO_SIGNS = 'no-signs';
 const UNABLE = 'unable';
@@ -25,6 +27,20 @@ export function summariseAssist(data) {
       verdict: !usable.length ? UNABLE : bad.length ? SIGNS : NO_SIGNS,
       evidence: { checked: usable.length, signs: bad.length, unable: reflow.length - usable.length, pages: bad.map((r) => ({ url: r.url, scrollWidth: r.scrollWidth, horizontalScroll: r.horizontalScroll, offenders: r.offenders.slice(0, 3), screenshot: r.screenshot })) },
     };
+  }
+
+  const zooms = Object.values(assist.zoom ?? {});
+  if (zooms.length) {
+    const usable = zooms.filter((z) => z.status !== 'unable');
+    const pick = (kind) => usable.filter((z) => z[kind].clipped.length || z[kind].overlapped.length);
+    const evidenceOf = (kind, shot) => ({ checked: usable.length, unable: zooms.length - usable.length, signs: pick(kind).length, pages: pick(kind).slice(0, MAX_EXAMPLES).map((z) => ({ url: z.url, clipped: z[kind].clipped.slice(0, 4), overlapped: z[kind].overlapped.slice(0, 4), screenshot: z.screenshots?.[shot] ?? null })) });
+    out['zoom-200'] = { verdict: !usable.length ? UNABLE : pick('zoom').length ? SIGNS : NO_SIGNS, evidence: evidenceOf('zoom', 'zoom') };
+    out['text-spacing'] = { verdict: !usable.length ? UNABLE : pick('spacing').length ? SIGNS : NO_SIGNS, evidence: evidenceOf('spacing', 'spacing') };
+  }
+
+  const consistency = analyseConsistency(data.pages.filter((p) => !p.skipped).map(pageConsistency));
+  if (consistency.status !== 'unable') {
+    out.consistency = { verdict: consistency.status === 'signs' ? SIGNS : NO_SIGNS, evidence: { ...consistency, order: consistency.order, searchPages: consistency.search.length, sitemapPages: consistency.sitemap.length, search: undefined, sitemap: undefined } };
   }
 
   const walks = Object.values(assist.tab ?? {});
@@ -107,4 +123,4 @@ export function summariseAssist(data) {
   return out;
 }
 
-export const ASSISTED_IDS = ['reflow-320', 'kb-tab-walk', 'kb-skip-link', 'kb-no-traps', 'kb-focus-visible', 'kb-no-context-change', 'alt-quality', 'link-purpose', 'headings-outline'];
+export const ASSISTED_IDS = ['zoom-200', 'text-spacing', 'consistency', 'reflow-320', 'kb-tab-walk', 'kb-skip-link', 'kb-no-traps', 'kb-focus-visible', 'kb-no-context-change', 'alt-quality', 'link-purpose', 'headings-outline'];

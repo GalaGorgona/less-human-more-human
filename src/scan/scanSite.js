@@ -23,7 +23,8 @@ export function assistSeconds(pages, depth) {
   const quick = depth === 'quick';
   const reflow = quick ? Math.min(pages, 3) : pages;
   const walk = quick ? Math.min(pages, 3) : Math.min(pages, 8);
-  return (reflow * 3 + walk * (quick ? 4 : 8)) / CONCURRENCY + 5;
+  const zoom = quick ? Math.min(pages, 3) : Math.min(pages, 3);
+  return (reflow * 3 + walk * (quick ? 4 : 8) + zoom * 5) / CONCURRENCY + 5;
 }
 
 // depth: 'full' or 'quick' to add the assisted checks to the estimate; leave it out for the page analysis alone.

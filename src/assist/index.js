@@ -2,6 +2,7 @@
 // Rule: the tool gathers evidence and points at signs. It never says a check passes: the verdicts are
 // 'signs' (signs of failure), 'no-signs' (no signs, the person confirms) and 'unable' (could not be checked).
 import { reflowPage } from './reflow.js';
+import { zoomPage } from './zoom.js';
 import { walkPage, MAX_PRESSES_FULL, MAX_PRESSES_QUICK } from './tabWalk.js';
 import { pageSets } from '../manual/generate.js';
 export { summariseAssist, ASSISTED_IDS, isEssential } from './summary.js';
@@ -24,12 +25,14 @@ export async function runAssists({ browser, pages, sample, depth = 'full', shots
   const analysed = pages.filter((p) => !p.skipped && p.results.some((r) => !r.error)).map((p) => p.url);
   const reflowUrls = quick ? sets.main : analysed;
   const walkUrls = quick ? sets.main : sets.keyboard;
-  const out = { depth, reflow: {}, tab: {}, pagesReflow: reflowUrls.length, pagesTab: walkUrls.length };
+  const out = { depth, reflow: {}, tab: {}, pagesReflow: reflowUrls.length, pagesTab: walkUrls.length, zoom: {}, pagesZoom: sets.main.length };
 
   onPhase('tab', walkUrls.length);
   await inPool(walkUrls, async (url) => { out.tab[url] = await walkPage(browser, url, { maxPresses: quick ? MAX_PRESSES_QUICK : MAX_PRESSES_FULL, shots }); });
   onPhase('reflow', reflowUrls.length);
   await inPool(reflowUrls, async (url) => { out.reflow[url] = await reflowPage(browser, url, { shots }); });
+  onPhase('zoom', sets.main.length);
+  await inPool(sets.main, async (url) => { out.zoom[url] = await zoomPage(browser, url, { shots }); });
   out.screenshots = shots?.state.shots ?? 0;
   out.screenshotsSkipped = shots?.state.skippedShots ?? 0;
   return out;

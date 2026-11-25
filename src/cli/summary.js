@@ -131,8 +131,10 @@ function findingLines(index, f, t) {
 function assistDetail(id, e) {
   switch (id) {
     case 'reflow-320': case 'kb-skip-link': return ['signs_of_checked', { signs: e.signs, checked: e.checked }];
+    case 'zoom-200': case 'text-spacing': return ['signs_of_checked', { signs: e.signs, checked: e.checked }];
+    case 'consistency': return ['consistency', { order: e.order.length, names: e.names.length, help: e.help.length }];
     case 'kb-no-traps': case 'kb-no-context-change': return ['signs_pages', { signs: e.signs }];
-    case 'kb-focus-visible': return ['focus', { invisible: e.invisibleCount, covered: e.coveredCount }];
+    case 'kb-focus-visible': return ['focus', { invisible: e.invisibleCount, covered: e.coveredCount, offscreen: e.offscreenCount ?? 0 }];
     case 'kb-tab-walk': return ['walked', { pages: e.checked }];
     case 'alt-quality': return ['images', { flagged: e.flagged, images: e.images }];
     case 'link-purpose': return ['links', { generic: e.generic, ambiguous: e.ambiguous, empty: e.empty }];

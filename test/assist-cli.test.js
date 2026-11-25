@@ -25,7 +25,7 @@ test('full mode runs the assisted checks, saves evidence and never says that som
   assert.match(r.stdout, /Assisted checks: walking 1 pages with Tab/);
   assert.match(r.stdout, /Assisted checks \(the tool gathers evidence/);
   assert.match(r.stdout, /Reflow at 320 px\?|Narrow window \(320 px\): Signs of failure \(1 of 1 pages\)/);
-  assert.match(r.stdout, /Visible focus: Signs of failure \(1 elements without visible focus, 0 hidden under fixed content\)/);
+  assert.match(r.stdout, /Visible focus: Signs of failure \(1 elements without a visible focus, 0 covered by fixed content, 0 off screen\)/);
   assert.match(r.stdout, /Links out of context: Signs of failure \(2 generic/);
   assert.doesNotMatch(r.stdout, /Cumple|Pass(es|ed)?\b/);
   const f = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
