@@ -13,6 +13,9 @@ export const RULE_IMPACT = {
   'meta-viewport': 'serious', // blocking zoom makes reading very hard for low vision
   'target-size': 'moderate', // 2.5.8 has many exceptions and axe only detects it in part
   'lhmh-menu-outside-nav': 'moderate', // our own check (CLAUDE.md, 6.6): the menu works, it is just not announced as navigation
+  'lhmh-skip-link-broken': 'serious', // keyboard users must cross the whole menu on every page
+  'lhmh-focus-invisible': 'serious', // the person does not know where they are (2.4.7)
+  'lhmh-focus-offscreen': 'serious', // the focus is lost off screen
 };
 
 export function baseLevel(rule, axeImpact) {

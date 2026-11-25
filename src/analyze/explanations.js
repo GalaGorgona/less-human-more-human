@@ -8,6 +8,9 @@ export const EXPLAINED_RULES = {
   'link-name': { draft: false },
   'target-size': { draft: false },
   'lhmh-menu-outside-nav': { draft: false },
+  'lhmh-skip-link-broken': { draft: true },
+  'lhmh-focus-invisible': { draft: true },
+  'lhmh-focus-offscreen': { draft: true },
 };
 
 // Extra criteria a rule relates to, besides the ones axe tags. In the coverage matrix they

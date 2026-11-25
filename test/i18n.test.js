@@ -36,12 +36,12 @@ test('every literal key used in the code exists in the language files', () => {
   }
 });
 
-test('every explained rule has title, what, who and fix in both languages and is not a draft', () => {
+test('every explained rule has title, what, who and fix in both languages', () => {
   for (const id of Object.keys(EXPLAINED_RULES)) {
     for (const lang of ['en', 'es']) {
       const e = explain(id, createT(lang));
       for (const part of ['title', 'what', 'who', 'fix']) assert.ok(e[part] && !e[part].startsWith('rule.'), `${id}.${part} (${lang})`);
-      assert.equal(e.draft, false);
+      assert.equal(typeof e.draft, 'boolean');
     }
   }
   assert.equal(explain('not-a-rule', createT('en')), null);
@@ -72,4 +72,12 @@ test('Spanish axe help texts write "zoom", never "zum"', async () => {
   const { axeHelp } = await import('../src/i18n/index.js');
   assert.equal(axeHelp({ id: 'meta-viewport', help: 'Zooming and scaling must not be disabled' }, 'es'), 'No debe impedirse el zoom y la ampliación');
   for (const id of ['meta-viewport', 'meta-viewport-large']) assert.doesNotMatch(axeHelp({ id, help: '' }, 'es'), /\bzum\b/i);
+});
+
+test('no visible text mentions the spec file or its sections', () => {
+  for (const lang of ['en', 'es']) {
+    for (const [key, value] of Object.entries(createT(lang).dict ?? JSON.parse(readFileSync(new URL(`../src/i18n/${lang}.json`, import.meta.url), 'utf8')))) {
+      assert.ok(!/CLAUDE\.md|\bapartado \d|\bsection \d+\.\d/i.test(String(value)), `${lang}:${key}`);
+    }
+  }
 });

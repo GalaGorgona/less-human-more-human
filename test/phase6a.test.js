@@ -222,3 +222,28 @@ test('a real run measures weight, finds third parties, documents and the stateme
   const findings = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
   assert.equal(findings.depth, 'quick');
 });
+
+test('strong repeated signs from the Tab walk become own findings; a one-off stays a sign', async () => {
+  const { assistViolations, withAssistFindings, SKIP_LINK_BROKEN, FOCUS_INVISIBLE, FOCUS_OFFSCREEN } = await import('../src/analyze/assistFindings.js');
+  const walk = (url, extra = {}) => ({ url, status: 'done', skip: { status: 'ok' }, invisible: [], offscreen: [], ...extra });
+  const bad = { status: 'target-missing', first: { href: '#content', text: 'Skip' } };
+  const data = {
+    pages: [1, 2, 3, 4].map((n) => ({ url: `https://x.test/${n}`, results: [{ viewport: 'desktop', violations: [] }] })),
+    assist: { tab: {
+      'https://x.test/1': walk('https://x.test/1', { skip: bad, invisible: [{ selector: 'a.m', text: 'Work', tag: 'a' }], offscreen: [{ selector: 'a.t', text: 'Tool', tag: 'a' }] }),
+      'https://x.test/2': walk('https://x.test/2', { skip: bad, invisible: [{ selector: 'a.m', text: 'Work', tag: 'a' }] }),
+      'https://x.test/3': walk('https://x.test/3', { skip: bad }),
+      'https://x.test/4': walk('https://x.test/4'),
+    } },
+  };
+  const v = assistViolations(data);
+  const ids = (url) => (v[url] ?? []).map((x) => x.id);
+  assert.deepEqual(ids('https://x.test/1'), [SKIP_LINK_BROKEN, FOCUS_INVISIBLE]);
+  assert.deepEqual(ids('https://x.test/3'), [SKIP_LINK_BROKEN]);
+  assert.deepEqual(ids('https://x.test/4'), []);
+  assert.ok(!Object.values(v).flat().some((x) => x.id === FOCUS_OFFSCREEN), '1 of 4 pages is below half');
+  const enriched = withAssistFindings(data);
+  assert.equal(enriched.pages[0].results[0].violations.length, 2);
+  assert.equal(data.pages[0].results[0].violations.length, 0, 'the scan data is not changed');
+  assert.ok(enriched.pages[0].results[0].violations.every((x) => x.own && x.relatedWcag.length));
+});

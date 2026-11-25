@@ -7,6 +7,7 @@ import { LEVELS } from '../analyze/impact.js';
 import { explain, wcagName } from '../analyze/explanations.js';
 import { VERDICTS } from '../analyze/matrix.js';
 import { GROUPS } from '../manual/checks.js';
+import { reviewTitle } from '../manual/generate.js';
 import { reasonText, ruleHelp, titleOf, scopeText, viewportLabel, errorReason, formatBytes, durationText } from '../cli/summary.js';
 import { LOGO_SVG } from './logo.js';
 import { EXAMPLES } from './examples.js';
@@ -288,9 +289,14 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
       <p class="lectura sub-note">${x('report.beyond_manual')}</p>`);
 
   // ---- 5. Manual checks
-  const checkName = (c) => (c.group === 'review' ? t('manual.review.name', { rule: c.rule }) : t(`manual.${c.id}.name`));
+  const checkName = (c) => (c.group === 'review' ? t('manual.review.name', { title: reviewTitle(c, t) }) : t(`manual.${c.id}.name`));
   const checkReason = (c) => (c.reason.code === 'detected' ? t.plural('manual.reason.detected', c.reason.count) : t(`manual.reason.${c.reason.code}`));
   const exampleList = (items, render) => `<ul>${items.map((i) => `<li>${render(i)}</li>`).join('')}</ul>`;
+  // One sentence per sign: what was found, on which element (the capture goes right after it).
+  const sentence = (kind, i) => {
+    const element = raw(`${i.text ? `«${esc(once(i.text))}» ` : ''}(${code(i.selector)})`);
+    return `<span>${x(`report.ev.focus_sentence_${kind}`, { element, by: i.by ?? '' })}</span>`;
+  };
   const evidence = (c) => {
     const a = c.assist;
     if (!a) return '';
@@ -308,16 +314,17 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
         body = `<p>${x('report.ev.traps', { signs: e.signs, checked: e.checked })}</p>` + pagesOnly(e.pages, (p) => t('report.ev.trap_detail', { elements: p.elements, period: p.period }));
         break;
       case 'kb-focus-visible':
-        body = `<p>${x('report.ev.focus', { invisible: e.invisibleCount, covered: e.coveredCount, tested: e.tested })}</p>`
-          + (e.invisible.length ? `<h5>${esc(t('report.ev.focus_invisible'))}</h5>${exampleList(e.invisible, (i) => `${code(i.selector)}${i.text ? ` «${esc(once(i.text))}»` : ''} <span class="meta">${esc(i.url)}</span>${i.screenshots ? `<div class="capturas">${figure(i.screenshots.withoutFocus, t('report.ev.without_focus', { selector: i.selector }))}${figure(i.screenshots.withFocus, t('report.ev.with_focus', { selector: i.selector }))}</div>` : ''}`)}` : '')
-          + (e.covered.length ? `<h5>${esc(t('report.ev.focus_covered'))}</h5>${exampleList(e.covered, (i) => `${code(i.selector)}${i.text ? ` «${esc(once(i.text))}»` : ''} <span class="meta">${esc(t('report.ev.covered_by', { by: i.by }))} · ${esc(i.url)}</span>${i.screenshot ? `<div class="capturas">${figure(i.screenshot, t('report.ev.covered_shot', { selector: i.selector }), 'ancha')}</div>` : ''}`)}` : '')
+        body = `<p>${x('report.ev.focus', { invisible: e.invisibleCount, covered: e.coveredCount, offscreen: e.offscreenCount ?? 0, tested: e.tested })}</p>`
+          + (e.invisible.length ? `<h5>${esc(t('report.ev.focus_invisible'))}</h5>${exampleList(e.invisible, (i) => `${sentence('invisible', i)} <span class="meta">${esc(i.url)}</span>${i.screenshots ? `<div class="capturas">${figure(i.screenshots.withoutFocus, t('report.ev.without_focus', { selector: i.selector }))}${figure(i.screenshots.withFocus, t('report.ev.with_focus', { selector: i.selector }))}</div>` : ''}`)}` : '')
+          + (e.covered.length ? `<h5>${esc(t('report.ev.focus_covered'))}</h5>${exampleList(e.covered, (i) => `${sentence('covered', i)} <span class="meta">${esc(i.url)}</span>${i.screenshot ? `<div class="capturas">${figure(i.screenshot, t('report.ev.covered_shot', { selector: i.selector }), 'ancha')}</div>` : ''}`)}` : '')
+          + ((e.offscreen ?? []).length ? `<h5>${esc(t('report.ev.focus_offscreen'))}</h5>${exampleList(e.offscreen, (i) => `${sentence('offscreen', i)} <span class="meta">${esc(i.url)}</span>`)}` : '')
           + (e.weakCount ? `<p class="meta">${esc(t.plural('report.ev.weak', e.weakCount))}</p>` : '');
         break;
       case 'kb-no-context-change':
         body = `<p>${x('report.ev.context', { signs: e.signs, checked: e.checked })}</p>` + pagesOnly(e.pages, (p) => t('report.ev.context_detail', { from: p.from ?? '', to: p.to ?? '' }));
         break;
       case 'kb-tab-walk':
-        body = `<p>${esc(t('assist.detail.walked', { pages: e.checked }))}</p>` + pagesOnly(e.pages, (p) => t('report.ev.walk_detail', { presses: p.presses, focusables: p.focusables }));
+        body = `<p>${esc(t('assist.detail.walked', { pages: e.checked }))}</p>` + pagesOnly(e.pages, (p) => t('report.ev.walk_detail', { presses: p.presses, reached: p.reached, focusables: p.focusables }));
         break;
       case 'alt-quality':
         body = `<p>${x('report.ev.alt', { flagged: e.flagged, images: e.images })}</p><p class="meta">${esc(Object.entries(e.byFlag).filter(([, n]) => n).map(([k, n]) => `${t(`report.ev.alt_flag.${k}`)}: ${n}`).join(' · '))}</p>`
@@ -342,7 +349,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     const id = `c-${slugId(c.id)}`;
     const a = c.assist;
     const [verdict, symbol] = a ? ASSIST_CHIP[a.verdict] : [];
-    const vars = c.group === 'review' ? { rule: c.rule, count: c.occurrences, help: c.help } : {};
+    const vars = c.group === 'review' ? { title: reviewTitle(c, t), count: c.occurrences } : {};
     const meta = [c.wcag.length ? `WCAG ${c.wcag.join(' · ')}` : '', checkReason(c)].filter(Boolean).join(' · ');
     const reviewExamples = c.examples ? `<div class="evidencia"><h5>${esc(t('report.ev.review_elements'))}</h5>${c.examples.map((ex) => `<div class="ejemplo"><code class="sel">${esc(ex.selector)}</code><pre>${esc(ex.html)}</pre></div>`).join('')}</div>` : '';
     return `

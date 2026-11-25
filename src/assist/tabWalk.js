@@ -169,9 +169,10 @@ export function classifyFocus({ diff, noise, styleChanged, area, focusVisible })
 }
 
 // Walks a page with Tab. Returns the sequence and what was found.
-// { url, status: 'done'|'unable', presses, returned, limit, sequence, trap, invisible[], weak[], inconclusive, covered[], contextChange, skip }
+// { url, status: 'done'|'unable', presses, returned, limit, sequence, trap, invisible[], offscreen[], weak[], inconclusive, covered[], contextChange, skip, reached, totalFocusables }
+// offscreen: the focus lands on something that is entirely outside the window (nothing to see, so it is not tested for a visible focus).
 export async function walkPage(browser, url, { maxPresses = MAX_PRESSES_FULL, shots, withSkipLink = true } = {}) {
-  const result = { url, status: 'unable', presses: 0, returned: false, limit: false, sequence: [], trap: null, invisible: [], weak: [], inconclusive: 0, tested: 0, covered: [], contextChange: null, skip: null };
+  const result = { url, status: 'unable', presses: 0, returned: false, limit: false, sequence: [], trap: null, invisible: [], offscreen: [], weak: [], inconclusive: 0, tested: 0, covered: [], contextChange: null, skip: null };
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
   const opened = []; // windows opened by the page itself (popups)
   try {
@@ -232,6 +233,13 @@ export async function walkPage(browser, url, { maxPresses = MAX_PRESSES_FULL, sh
         result.covered.push({ n: press, selector: info.selector, text: info.text, by: info.cover.by, screenshot: buffer ? await shots?.save(`tab-covered-${slugged}-${press}.jpg`, buffer) ?? null : null });
       }
 
+      // Outside the window: the focus is lost, which is a different problem from an indicator that does not show.
+      const out = info.rect.w >= 2 && info.rect.h >= 2 && (info.rect.x >= VIEWPORT.width || info.rect.x + info.rect.w <= 0 || info.rect.y >= VIEWPORT.height || info.rect.y + info.rect.h <= 0);
+      if (out && !seen.has(info.id)) {
+        seen.add(info.id);
+        result.offscreen.push({ n: press, selector: info.selector, text: info.text, tag: info.tag, rect: { x: Math.round(info.rect.x), y: Math.round(info.rect.y), w: Math.round(info.rect.w), h: Math.round(info.rect.h) } });
+      }
+
       // Visible focus: compare the area with and without focus.
       if (!seen.has(info.id) && !info.isIframe && info.rect.w >= 2 && info.rect.h >= 2) {
         seen.add(info.id);
@@ -251,7 +259,7 @@ export async function walkPage(browser, url, { maxPresses = MAX_PRESSES_FULL, sh
             }
             await page.evaluate(() => window.__lhmh.last.focus({ preventScroll: true }));
             const verdict = classifyFocus({ diff, noise, styleChanged: sigBlurred !== info.sig, area: clip.width * clip.height, focusVisible: info.focusVisible });
-            const entry = { n: press, selector: info.selector, text: info.text, changedPixels: verdict.changed ?? null };
+            const entry = { n: press, selector: info.selector, text: info.text, tag: info.tag, changedPixels: verdict.changed ?? null };
             if (verdict.status === 'invisible') {
               entry.screenshots = {
                 withFocus: await shots?.save(`tab-focus-${slugged}-${press}-with.png`, focusedShot) ?? null,
@@ -272,6 +280,7 @@ export async function walkPage(browser, url, { maxPresses = MAX_PRESSES_FULL, sh
     result.limit = !result.returned && !result.contextChange && result.presses >= maxPresses;
     result.trap = detectTrap(ids, { firstId, inModal });
     result.totalFocusables = total;
+    result.reached = new Set(ids).size; // distinct elements the Tab key reached
     result.status = 'done';
   } catch (err) {
     result.reason = err.message.split('\n')[0];

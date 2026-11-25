@@ -6,11 +6,12 @@ import { externalSummary } from './external.js';
 import { weightSummary } from './weight.js';
 import { beyondWcag } from './beyond.js';
 import { buildMatrix } from './matrix.js';
+import { withAssistFindings } from './assistFindings.js';
 import { buildManual, componentsSummary, cookieBannerSummary } from '../manual/generate.js';
 
 export function analyse(data) {
   const criticalUrls = new Set((data.sample?.process ?? []).map((p) => p.url));
-  const { pageFindings, findings: grouped } = groupFindings(data, { criticalUrls });
+  const { pageFindings, findings: grouped } = groupFindings(withAssistFindings(data), { criticalUrls });
   const findings = [...grouped].sort(compareForReport);
   const top = startHere(findings);
   const byLevel = Object.fromEntries(LEVELS.map((l) => [l, findings.filter((f) => f.impact === l).length]));

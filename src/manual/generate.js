@@ -2,6 +2,7 @@
 import { CHECKS, GROUPS } from './checks.js';
 import { summariseAssist, isEssential } from '../assist/summary.js';
 import { wcagFromTags } from '../analyze/normalize.js';
+import { axeHelp } from '../i18n/index.js';
 
 const MAX_EXAMPLES = 5;
 
@@ -54,6 +55,9 @@ export function pageSets(data) {
   return { main, keyboard, process: process.length ? process : main };
 }
 
+// Clear title of a "review by hand" check: our own text for the common rules, axe's help text for the rest.
+export const reviewTitle = (c, t) => (t.has(`manual.review.title.${c.rule}`) ? t(`manual.review.title.${c.rule}`) : (t.lang === 'es' ? c.helpEs : c.help));
+
 // Axe results that it could not decide, one entry per rule, with the elements to review.
 export function reviewChecks(data) {
   const rules = new Map();
@@ -79,7 +83,7 @@ export function reviewChecks(data) {
   return [...rules.values()]
     .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id))
     .map((r) => ({
-      id: `review:${r.id}`, group: 'review', rule: r.id, help: r.help, wcag: r.wcag, pages: [...r.pages].sort(), occurrences: r.count,
+      id: `review:${r.id}`, group: 'review', rule: r.id, help: r.help, helpEs: axeHelp(r, 'es'), wcag: r.wcag, pages: [...r.pages].sort(), occurrences: r.count,
       examples: r.examples, reason: { code: 'review' },
     }));
 }

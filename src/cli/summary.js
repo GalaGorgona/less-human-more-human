@@ -1,5 +1,6 @@
 // Builds the readable terminal text. Pure functions: no I/O.
 import { axeHelp } from '../i18n/index.js';
+import { reviewTitle } from '../manual/generate.js';
 import { explain } from '../analyze/explanations.js';
 import { LEVELS } from '../analyze/impact.js';
 import { estimateMinutes, MANY_URLS } from '../scan/scanSite.js';
@@ -176,7 +177,7 @@ export function manualLines(analysis, t, data = null) {
   const review = manual.checks.filter((c) => c.group === 'review');
   if (review.length) {
     lines.push('  ' + t('cli.manual_review_header'));
-    for (const c of review.slice(0, 5)) lines.push(`    - ${t('cli.manual_review_line', { rule: c.rule, count: c.occurrences })}`);
+    for (const c of review.slice(0, 5)) lines.push(`    - ${t('cli.manual_review_line', { title: reviewTitle(c, t), count: c.occurrences })}`);
     if (review.length > 5) lines.push(`    - … (${review.length - 5})`);
   }
   const ids = Object.keys(components.pagesPer);

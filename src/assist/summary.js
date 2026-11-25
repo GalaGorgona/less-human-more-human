@@ -47,12 +47,13 @@ export function summariseAssist(data) {
 
     const invisible = done.flatMap((w) => w.invisible.map((e) => ({ url: w.url, ...e })));
     const covered = done.flatMap((w) => w.covered.map((e) => ({ url: w.url, ...e })));
+    const offscreen = done.flatMap((w) => (w.offscreen ?? []).map((e) => ({ url: w.url, ...e })));
     const tested = done.reduce((n, w) => n + w.tested, 0);
     const inconclusive = done.reduce((n, w) => n + w.inconclusive, 0);
     const weak = done.flatMap((w) => w.weak.map((e) => ({ url: w.url, ...e })));
     out['kb-focus-visible'] = {
-      verdict: !done.length ? UNABLE : invisible.length || covered.length ? SIGNS : tested > 0 && inconclusive / tested > 0.5 ? UNABLE : NO_SIGNS,
-      evidence: { tested, inconclusive, invisible: invisible.slice(0, 20), invisibleCount: invisible.length, covered: covered.slice(0, 20), coveredCount: covered.length, weakCount: weak.length, weak: weak.slice(0, 10) },
+      verdict: !done.length ? UNABLE : invisible.length || covered.length || offscreen.length ? SIGNS : tested > 0 && inconclusive / tested > 0.5 ? UNABLE : NO_SIGNS,
+      evidence: { tested, inconclusive, invisible: invisible.slice(0, 20), invisibleCount: invisible.length, covered: covered.slice(0, 20), coveredCount: covered.length, offscreen: offscreen.slice(0, 20), offscreenCount: offscreen.length, weakCount: weak.length, weak: weak.slice(0, 10) },
     };
 
     const changes = done.filter((w) => w.contextChange);
@@ -61,13 +62,13 @@ export function summariseAssist(data) {
       evidence: { checked: done.length, signs: changes.length, pages: changes.map((w) => pageOf(w, w.contextChange)) },
     };
 
-    const anySign = traps.length || invisible.length || covered.length || changes.length;
+    const anySign = traps.length || invisible.length || covered.length || offscreen.length || changes.length;
     out['kb-tab-walk'] = {
       verdict: !done.length ? UNABLE : anySign ? SIGNS : NO_SIGNS,
       evidence: {
         checked: done.length, unable: walks.length - done.length,
-        pages: done.map((w) => ({ url: w.url, presses: w.presses, returned: w.returned, limit: w.limit, focusables: w.totalFocusables, first: w.sequence.slice(0, 3).map((s) => s.selector) })),
-        signs: { traps: traps.length, invisibleFocus: invisible.length, coveredFocus: covered.length, contextChange: changes.length },
+        pages: done.map((w) => ({ url: w.url, presses: w.presses, returned: w.returned, limit: w.limit, focusables: w.totalFocusables, reached: w.reached ?? w.sequence.length, first: w.sequence.slice(0, 3).map((s) => s.selector) })),
+        signs: { traps: traps.length, invisibleFocus: invisible.length, coveredFocus: covered.length, offscreenFocus: offscreen.length, contextChange: changes.length },
       },
     };
   }

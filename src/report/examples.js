@@ -10,5 +10,8 @@ export const EXAMPLES = {
   'target-size': { before: 'a.icon { width: 16px; height: 16px; }', after: 'a.icon { min-width: 24px; min-height: 24px; }' },
   'meta-viewport': { before: '<meta name="viewport" content="width=device-width, user-scalable=no">', after: '<meta name="viewport" content="width=device-width, initial-scale=1">' },
   'document-title': { before: '<title></title>', after: '<title>… | Site name</title>' },
+  'lhmh-skip-link-broken': { before: '<a href="#content">Skip</a>  <!-- no #content -->', after: '<a href="#content">Skip</a>\n<main id="content" tabindex="-1">…</main>' },
+  'lhmh-focus-invisible': { before: 'a:focus { outline: none; }', after: 'a:focus-visible {\n  outline: 2px solid currentColor;\n  outline-offset: 2px;\n}' },
+  'lhmh-focus-offscreen': { before: '.panel { position: absolute; left: 100%; }', after: '.panel { visibility: hidden; }  /* or the inert attribute */' },
   'lhmh-menu-outside-nav': { before: '<ul class="menu">…</ul>', after: '<nav aria-label="…">\n  <ul class="menu">…</ul>\n</nav>' },
 };
