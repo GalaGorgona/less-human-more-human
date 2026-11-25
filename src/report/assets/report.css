@@ -226,3 +226,14 @@ details .lista-simple { margin-top: var(--e-4); }
 .lista-paginas a.url { font-weight: 700; }
 
 .nota-muestra { margin: var(--e-3) 0; max-width: 52rem; }
+
+/* Bloques plegados, introducción de las comprobaciones y checklists */
+.plegable > summary { font-size: var(--txt-md); letter-spacing: var(--track-titular); }
+.cuerpo-plegado { padding-bottom: var(--e-4); }
+.intro-manual { margin-bottom: var(--e-6); } .intro-manual p { max-width: 44rem; margin-bottom: var(--e-3); }
+details.checklist { margin-top: var(--e-2); border: 1px solid var(--linea); border-radius: var(--radio-caja); padding: 0 var(--e-4); }
+details.checklist > summary { font-size: var(--txt-sm); font-weight: 600; padding: var(--e-3) 0; border: 0; }
+details.checklist[open] > summary { padding-bottom: 0; }
+details.checklist ul { list-style: none; padding: 0 0 var(--e-4); margin: var(--e-3) 0 0; display: grid; gap: var(--e-2); }
+details.checklist li { padding-left: 1.1rem; position: relative; }
+details.checklist li::before { content: ''; position: absolute; left: 0; top: .6em; width: .4rem; height: .4rem; background: var(--texto); border-radius: 1px; }

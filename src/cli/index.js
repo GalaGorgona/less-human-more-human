@@ -8,6 +8,7 @@ import { normalizeUrl, sameSite } from '../sample/urls.js';
 import { LANGS, createT, detectLang } from '../i18n/index.js';
 import { buildReportJson } from '../report/json.js';
 import { buildReportHtml, collectImagePaths, loadImages } from '../report/html.js';
+import { buildSummaryHtml } from '../report/summary.js';
 import { formatBytes, formatPlan, formatSummary, progressLine } from './summary.js';
 
 function fail(t, message) {
@@ -43,6 +44,7 @@ export async function run(argv) {
         viewport: { type: 'string', default: 'both' },
         lang: { type: 'string' },
         depth: { type: 'string', default: 'full' },
+        auditor: { type: 'string' },
       },
     });
   } catch (err) {
@@ -85,6 +87,7 @@ export async function run(argv) {
     if (!urlsList.length) return fail(t, t('cli.err.urls_empty', { file: values.urls }));
   }
 
+  const auditor = (values.auditor ?? '').trim();
   const mode = values.page ? 'page' : values.urls !== undefined ? 'urls' : 'site';
   const outDir = path.resolve(values.out);
   await mkdir(outDir, { recursive: true });
@@ -123,13 +126,17 @@ export async function run(argv) {
   // report.html: a single file. Images go inside it as long as they are small enough; if not, it points to the folder.
   const images = await loadImages(outDir, collectImagePaths(analysis));
   const htmlFile = path.join(outDir, 'report.html');
-  await writeFile(htmlFile, buildReportHtml(data, analysis, t, { images: images.map }));
+  await writeFile(htmlFile, buildReportHtml(data, analysis, t, { images: images.map, auditor }));
+  // summary.html: the preliminary summary for the client. The reviewed one is exported from report.html once a person has set the verdicts.
+  const summaryFile = path.join(outDir, 'summary.html');
+  await writeFile(summaryFile, buildSummaryHtml(data, analysis, t, { mode: 'preliminary' }));
 
   console.log(formatSummary(data, analysis, t));
   console.log(`\n${t('cli.raw_saved', { file: rawFile })}`);
   console.log(t('cli.findings_saved', { file: findingsFile }));
   console.log(t('cli.report_saved', { file: reportFile }));
   console.log(t('cli.html_saved', { file: htmlFile }));
+  console.log(t('cli.summary_saved', { file: summaryFile }));
   if (!images.embedded) console.log(t('cli.html_images_folder', { size: formatBytes(images.bytes, t) }));
   console.log(t('cli.lists_saved', { file: listsFile }));
   const analysed = data.pages.filter((p) => !p.skipped);

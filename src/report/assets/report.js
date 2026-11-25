@@ -89,6 +89,14 @@
       item.hidden = hide;
       if (!hide) shown++;
     }
+    // The folded block of checks without signs and the group headings with nothing left under them go away too.
+    for (const fold of $$('#sin-indicios')) fold.hidden = only.checked;
+    for (const h of $$('h3.grupo-manual')) {
+      let next = h.nextElementSibling;
+      let any = false;
+      while (next && !next.matches('h3.grupo-manual')) { if (next.matches('.comprobacion') && !next.hidden) any = true; next = next.nextElementSibling; }
+      h.hidden = !any;
+    }
     $('#cuenta-filtro').textContent = data.text.showing.replace('{shown}', shown).replace('{total}', items.length);
   }
   if (only) { only.addEventListener('change', filterChecks); filterChecks(); }
@@ -110,6 +118,29 @@
     link.remove();
     URL.revokeObjectURL(link.href);
     say(data.text.exported);
+  });
+
+  // Client summary: the template that came with the report, filled in with the verdicts as they are now, downloaded as summary.html.
+  $('#exportar-resumen')?.addEventListener('click', () => {
+    const template = $('#summary-template').textContent.replace(/<\\\//g, '</');
+    const doc = new DOMParser().parseFromString(template, 'text/html');
+    const counts = { fail: 0, possible: 0, pending: 0, na: 0, pass: 0 };
+    for (const select of $$('select[data-criterion]')) counts[select.value]++;
+    for (const el of doc.querySelectorAll('[data-count]')) el.textContent = counts[el.dataset.count];
+    for (const el of doc.querySelectorAll('[data-incomplete]')) el.hidden = counts.pending === 0;
+    for (const el of doc.querySelectorAll('[data-complete]')) el.hidden = counts.pending > 0;
+    const when = new Date().toLocaleDateString(document.documentElement.lang === 'es' ? 'es-ES' : 'en-GB', { dateStyle: 'long' });
+    for (const el of doc.querySelectorAll('[data-exported]')) el.textContent = when;
+    if (!data.auditor) doc.querySelector('.firma-auditor')?.remove();
+    const style = doc.querySelector('style');
+    style.textContent = style.textContent.replace('/*BASE_CSS*/', $('style').textContent);
+    const blob = new Blob([`<!doctype html>\n${doc.documentElement.outerHTML}\n`], { type: 'text/html' });
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'summary.html' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(link.href);
+    say(data.text.summary_exported);
   });
 
   $('#importar')?.addEventListener('change', async (event) => {

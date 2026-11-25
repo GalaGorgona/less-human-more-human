@@ -10,18 +10,19 @@ import { GROUPS } from '../manual/checks.js';
 import { reasonText, ruleHelp, titleOf, scopeText, viewportLabel, errorReason, formatBytes, durationText } from '../cli/summary.js';
 import { LOGO_SVG } from './logo.js';
 import { EXAMPLES } from './examples.js';
+import { buildSummaryHtml, BASE_CSS_MARK } from './summary.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const read = (name) => readFileSync(new URL(`./assets/${name}`, import.meta.url));
 const FONT_FACE = `@font-face{font-family:'Inter Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${read('inter-latin-wght-normal.woff2').toString('base64')}) format('woff2');}`;
-const CSS = FONT_FACE + read('report.css').toString('utf8');
+export const CSS = FONT_FACE + read('report.css').toString('utf8');
 const SCRIPT = read('report.js').toString('utf8');
 
 export const REPO_URL = 'https://github.com/GalaGorgona/less-human-more-human';
 export const FOOTER_TEXT = 'Generated with Less Human, More Human, an open-source tool by Gala Hidalgo, Gorgona Studio';
 // Same sentence with the two names set in Inter ExtraBold (CSS .pie-marca); stripping the tags gives FOOTER_TEXT.
 export const FOOTER_HTML = 'Generated with <strong class="pie-marca">Less Human, More Human</strong>, an open-source tool by Gala Hidalgo, <strong class="pie-marca">Gorgona Studio</strong>';
-const GITHUB_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>';
+export const GITHUB_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>';
 export const EMBED_LIMIT_BYTES = 5 * 1024 * 1024;
 const SYMBOLS = { fail: '✕', possible: '!', pending: '…', na: '–', pass: '✓' };
 const ASSIST_CHIP = { signs: ['possible', '!'], 'no-signs': ['pending', '…'], unable: ['na', '–'] };
@@ -35,28 +36,29 @@ const AFFECTS = [
 ];
 const RAW = Symbol('raw');
 
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const raw = (html) => ({ [RAW]: true, html });
 
 // Text helpers. x() escapes the text and the values, turns **bold** into <strong> and fills {vars}; values made with raw() are kept as HTML.
-function helpers(t) {
+export function helpers(t) {
   const x = (key, vars = {}) => {
     const html = esc(t(key)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     return html.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? (vars[name]?.[RAW] ? vars[name].html : esc(vars[name])) : m));
   };
+  const xs = (text) => esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   const xp = (key, count, vars = {}) => x(`${key}_${count === 1 ? 'one' : 'other'}`, { count, ...vars });
-  return { x, xp };
+  return { x, xs, xp };
 }
 
 const slugId = (id) => String(id).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
-const hostOf = (url) => { try { return new URL(url).host; } catch { return url; } };
+export const hostOf = (url) => { try { return new URL(url).host; } catch { return url; } };
 const link = (url, text = url) => `<a class="url" href="${esc(url)}">${esc(text)}</a>`;
 const code = (s) => `<code>${esc(s)}</code>`;
 // Visible text of an element sometimes comes twice in a row (icon label plus its tooltip): show it once.
 const once = (text) => { const h = text.length / 2; return Number.isInteger(h) && h > 0 && text.slice(0, h) === text.slice(h) ? text.slice(0, h) : text; };
 // A label such as "Not applicable (to be confirmed)" goes on two lines: the main words, then the note smaller and in italics.
 const chipLabel = (label) => { const m = /^(.+?)\s+(\(.+\))$/.exec(label); return m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(label); };
-const chip = (verdict, label, symbol = SYMBOLS[verdict]) => `<span class="v v-${verdict}"><b aria-hidden="true">${symbol}</b> <span class="v-t">${chipLabel(label)}</span></span>`;
+export const chip = (verdict, label, symbol = SYMBOLS[verdict]) => `<span class="v v-${verdict}"><b aria-hidden="true">${symbol}</b> <span class="v-t">${chipLabel(label)}</span></span>`;
 // Bold for the key data of a plain sentence: numbers and the names of the files and standards it talks about.
 const boldKey = (text) => esc(text).replace(/(\d[\d.,]*|sitemap|robots\.txt|hreflang|--[a-z-]+)/gi, '<strong>$1</strong>');
 
@@ -90,8 +92,8 @@ export async function loadImages(outDir, paths, limit = EMBED_LIMIT_BYTES) {
   return { map, embedded, bytes, missing: paths.length - files.length };
 }
 
-export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) {
-  const { x, xp } = helpers(t);
+export function buildReportHtml(data, analysis, t, { images = new Map(), auditor = '' } = {}) {
+  const { x, xs, xp } = helpers(t);
   const host = hostOf(data.url);
   const analysed = data.pages.filter((p) => !p.skipped && p.results.some((r) => !r.error));
   const viewports = data.viewports ?? [];
@@ -229,7 +231,8 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
     const help = ruleHelp({ id: f.rule, help: f.help }, t);
     const criteria = f.wcag.length ? `WCAG ${f.wcag.join(' · ')} · ${f.level}` : f.relatedWcag?.length ? `${t('report.related_criteria')} ${f.relatedWcag.join(' · ')}` : '';
     const names = f.wcag.map((id) => wcagName(id, t)).filter((n) => n.name).map((n) => `${n.id} ${n.name}`).join('; ');
-    const examples = f.examples.map((ex) => `<div class="ejemplo"><code class="sel">${esc(ex.selector)}</code><pre>${esc(ex.html)}</pre><span class="meta">${esc(ex.page)}${ex.viewports?.length ? ` · ${esc(ex.viewports.map((v) => viewportLabel(v, t)).join(', '))}` : ''}</span></div>`).join('');
+    const exampleHtml = (ex) => `<div class="ejemplo"><code class="sel">${esc(ex.selector)}</code><pre>${esc(ex.html)}</pre><span class="meta">${esc(ex.page)}${ex.viewports?.length ? ` · ${esc(ex.viewports.map((v) => viewportLabel(v, t)).join(', '))}` : ''}</span></div>`;
+    const examples = f.examples.map(exampleHtml);
     return `
       <article class="hallazgo" id="f-${no}" aria-labelledby="f-${no}-t">
         <p class="eyebrow" style="color:var(--texto-suave)">${esc(t(`level.${f.impact}`))}${f.scope ? ` · ${esc(scopeKind(f))}` : ''}</p>
@@ -255,7 +258,8 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
           <figure class="antes"><figcaption>${esc(t('report.before'))}</figcaption><pre>${esc(example.before)}</pre></figure>
           <figure class="despues"><figcaption>${esc(t('report.after'))}</figcaption><pre>${esc(example.after)}</pre></figure>
         </div>` : ''}
-        ${examples ? `<details><summary>${esc(t('report.examples', { shown: f.examples.length, total: f.occurrences }))}</summary>${examples}</details>` : ''}
+        ${examples.length ? `<h5>${esc(t('report.examples', { shown: f.examples.length, total: f.occurrences }))}</h5>${examples[0]}` : ''}
+        ${examples.length > 1 ? `<details><summary>${esc(t.plural('report.examples_rest', examples.length - 1, { count: examples.length - 1 }))}</summary>${examples.slice(1).join('')}</details>` : ''}
       </article>`;
   };
   const groups = LEVELS.map((level) => {
@@ -330,12 +334,16 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
     }
     return `<div class="evidencia">${body}</div>`;
   };
+  const checklist = (c) => {
+    const key = `manual.${c.group === 'review' ? 'review' : c.id}.steps`;
+    return `<details class="checklist" style="grid-column:1/-1"><summary>${esc(t('report.checklist'))}</summary><ul>${t(key).split('\n').map((step) => `<li>${xs(step)}</li>`).join('')}</ul></details>`;
+  };
   const checkHtml = (c) => {
     const id = `c-${slugId(c.id)}`;
     const a = c.assist;
     const [verdict, symbol] = a ? ASSIST_CHIP[a.verdict] : [];
     const vars = c.group === 'review' ? { rule: c.rule, count: c.occurrences, help: c.help } : {};
-    const meta = [c.wcag.length ? `WCAG ${c.wcag.join(' · ')}` : '', checkReason(c), t('report.minutes', { n: c.minutes })].filter(Boolean).join(' · ');
+    const meta = [c.wcag.length ? `WCAG ${c.wcag.join(' · ')}` : '', checkReason(c)].filter(Boolean).join(' · ');
     const reviewExamples = c.examples ? `<div class="evidencia"><h5>${esc(t('report.ev.review_elements'))}</h5>${c.examples.map((ex) => `<div class="ejemplo"><code class="sel">${esc(ex.selector)}</code><pre>${esc(ex.html)}</pre></div>`).join('')}</div>` : '';
     return `
         <article class="comprobacion" id="${id}" data-signs="${a?.verdict === 'signs'}" aria-labelledby="${id}-t">
@@ -343,20 +351,28 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
           ${a ? chip(verdict, t(`assist.verdict.${a.verdict}`), symbol) : '<span></span>'}
           <p class="meta">${esc(meta)}</p>
           <div class="lectura" style="grid-column:1/-1"><p><strong>${esc(t('report.check_do'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.do`, vars))}</p><p><strong>${esc(t('report.check_expect'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.expect`, vars))}</p></div>
+          ${checklist(c)}
           ${evidence(c)}${reviewExamples}
           ${c.pages.length ? `<details style="grid-column:1/-1"><summary>${esc(t('report.check_pages', { count: c.pages.length }))}</summary><ul class="lista-simple">${c.pages.map((u) => `<li>${link(u)}</li>`).join('')}</ul></details>` : ''}
         </article>`;
   };
-  const manualGroups = GROUPS.filter((g) => manual.byGroup[g]).map((g) => `<h3 class="grupo-manual">${esc(t(`manual.group.${g}`))} <span class="meta">${esc(manual.byGroup[g])}</span></h3>${manual.checks.filter((c) => c.group === g).map(checkHtml).join('')}`).join('');
+  const renderGroups = (list) => GROUPS.filter((g) => list.some((c) => c.group === g)).map((g) => `<h3 class="grupo-manual">${esc(t(`manual.group.${g}`))} <span class="meta">${list.filter((c) => c.group === g).length}</span></h3>${list.filter((c) => c.group === g).map(checkHtml).join('')}`).join('');
+  const isClean = (c) => c.assist?.verdict === 'no-signs';
+  const openChecks = manual.checks.filter((c) => !isClean(c));
+  const cleanChecks = manual.checks.filter(isClean);
   const hasSigns = manual.checks.some((c) => c.assist?.verdict === 'signs');
   const manualSection = section('manuales', 5, t('report.nav.manuales'), `
       ${manual.depth === 'quick' ? `<p class="aviso suave" role="note">${alertIcon}<span>${esc(t('cli.manual_quick', { count: manual.checks.length, omitted: manual.omitted }))}</span></p>` : ''}
-      <p class="lectura" style="margin-bottom:var(--e-6)">${x('report.manual_intro', { count: manual.checks.length, time: formatMinutes(manual.totalMinutes, t) })}</p>
+      <div class="lectura intro-manual">
+        <p>${x('report.manual_intro_1', { count: manual.checks.length })}</p>
+        <p>${x('report.manual_intro_2')}</p>
+      </div>
       <div class="herramientas">
         <label class="interruptor"><input type="checkbox" id="solo-indicios"${hasSigns ? '' : ' disabled'}> ${esc(t('report.filter_signs'))}</label>
         <span class="meta" id="cuenta-filtro" role="status"></span>
       </div>
-      ${manualGroups}`);
+      ${renderGroups(openChecks)}
+      ${cleanChecks.length ? `<details class="plegable" id="sin-indicios"><summary>${esc(t.plural('report.clean_checks', cleanChecks.length, { count: cleanChecks.length }))}</summary><div class="cuerpo-plegado">${renderGroups(cleanChecks)}</div></details>` : ''}`);
 
   // ---- 6. Coverage matrix
   const originText = (row) => {
@@ -369,7 +385,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
     if (!parts.length) parts.push(esc(row.verdict === 'na' ? t('report.origin_na') : t('report.origin_none')));
     return parts.join('<br>');
   };
-  const rows = matrix.criteria.map((row) => {
+  const rowHtml = (row) => {
     const n = wcagName(row.id, t);
     const options = VERDICTS.map((v) => `<option value="${v}"${v === row.verdict ? ' selected' : ''}>${esc(t(`matrix.verdict.${v}`))}</option>`).join('');
     return `<tr>
@@ -379,7 +395,16 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
           <td>${originText(row)}</td>
           <td><div class="edicion"><label class="meta" for="n-${slugId(row.id)}">${esc(t('report.note_for', { id: row.id }))}</label><input type="text" id="n-${slugId(row.id)}" data-note="${row.id}"></div><span class="solo-lectura" data-note-text="${row.id}"></span></td>
         </tr>`;
-  }).join('');
+  };
+  const tableHtml = (list, capId, caption, hidden = false) => `<div class="tabla" tabindex="0" role="region" aria-labelledby="${capId}">
+        <table>
+          <caption id="${capId}"${hidden ? ' class="sr-only"' : ''}>${esc(caption)}</caption>
+          <thead><tr><th scope="col">${esc(t('report.col_criterion'))}</th><th scope="col">${esc(t('report.col_verdict'))}</th><th scope="col">${esc(t('report.col_origin'))}</th><th scope="col">${esc(t('report.col_note'))}</th></tr></thead>
+          <tbody>${list.map(rowHtml).join('')}</tbody>
+        </table>
+      </div>`;
+  const naRows = matrix.criteria.filter((r) => r.verdict === 'na');
+  const mainRows = matrix.criteria.filter((r) => r.verdict !== 'na');
   const matrixSection = section('matriz', 6, t('report.nav.matriz'), `
       <p class="lectura" style="margin-bottom:var(--e-6)">${x('report.matrix_intro')}</p>
       <div class="herramientas edicion">
@@ -388,14 +413,9 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
         <input id="importar" type="file" accept="application/json" class="sr-only">
       </div>
       <p class="meta" id="io-status" role="status"></p>
-      <div class="herramientas"><label class="interruptor"><input type="checkbox" id="version-final"> ${esc(t('report.final_mode'))}</label></div>
-      <div class="tabla" tabindex="0" role="region" aria-labelledby="cap-matriz">
-        <table>
-          <caption id="cap-matriz">${esc(t('report.matrix_caption_table', { count: matrix.criteria.length }))}</caption>
-          <thead><tr><th scope="col">${esc(t('report.col_criterion'))}</th><th scope="col">${esc(t('report.col_verdict'))}</th><th scope="col">${esc(t('report.col_origin'))}</th><th scope="col">${esc(t('report.col_note'))}</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`);
+      <div class="herramientas"><label class="interruptor"><input type="checkbox" id="version-final"> ${esc(t('report.final_mode'))}</label><button type="button" id="exportar-resumen">${esc(t('report.export_summary'))}</button></div>
+      ${tableHtml(mainRows, 'cap-matriz', t('report.matrix_caption_table', { count: mainRows.length }))}
+      ${naRows.length ? `<details class="plegable" id="criterios-na"><summary>${esc(t('report.na_fold', { count: naRows.length }))}</summary><div class="cuerpo-plegado">${tableHtml(naRows, 'cap-matriz-na', t('report.na_caption'), true)}</div></details>` : ''}`);
 
   // ---- 7. Not audited
   const visible = external.thirdParty.filter((p) => p.visible);
@@ -448,12 +468,14 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
   ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('');
   const env = ['browsers', 'readers', 'devices'].map((k) => `<div><label for="env-${k}">${esc(t(`report.env_${k}`))}</label><input type="text" id="env-${k}" data-env="${k}" autocomplete="off"></div>`).join('');
   const methodology = section('metodologia', 9, t('report.nav.metodologia'), `
+      <details class="plegable" id="metodologia-detalle"><summary>${esc(t('report.method_fold'))}</summary><div class="cuerpo-plegado">
       <dl class="pares">${pairs}</dl>
       <h3 class="sub">${esc(t('report.env_title'))}</h3>
       <p class="lectura">${esc(t('report.env_intro'))}</p>
       <div class="entorno">${env}</div>
       <h3 class="sub">${esc(t('report.not_covered_title'))}</h3>
-      <ul class="lista-simple">${[1, 2, 3, 4, 5, 6].map((n) => `<li>${x(`report.not_covered_${n}`)}</li>`).join('')}</ul>`);
+      <ul class="lista-simple">${[1, 2, 3, 4, 5, 6].map((n) => `<li>${x(`report.not_covered_${n}`)}</li>`).join('')}</ul>
+      </div></details>`);
 
   const footer = `
 <footer class="pie"><div class="contenedor"><p>${FOOTER_HTML}.</p><p><a class="cta-repo" href="${REPO_URL}">${GITHUB_ICON}<span>${esc(t('report.repository'))}</span></a></p></div></footer>`;
@@ -461,9 +483,12 @@ export function buildReportHtml(data, analysis, t, { images = new Map() } = {}) 
   const clientData = {
     url: data.url, scannedAt: data.scannedAt,
     verdicts: Object.fromEntries(VERDICTS.map((v) => [v, { symbol: SYMBOLS[v], label: t(`matrix.verdict.${v}`), html: chipLabel(t(`matrix.verdict.${v}`)) }])),
-    text: { showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
+    auditor,
+    text: { summary_exported: t('report.summary_exported'), showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
   };
   const json = JSON.stringify(clientData).replace(/</g, '\\u003c');
+  // The client summary, ready to be filled in with the person's verdicts and downloaded from the matrix section.
+  const summaryTemplate = buildSummaryHtml(data, analysis, t, { mode: 'final', auditor, embedBaseCss: false }).replace(/<\//g, '<\\/');
 
   return `<!doctype html>
 <html lang="${t.lang}">
@@ -491,14 +516,9 @@ ${methodology}
 </main>
 ${footer}
 <script type="application/json" id="lhmh-data">${json}</script>
+<script type="text/html" id="summary-template">${summaryTemplate}</script>
 <script>${SCRIPT}</script>
 </body>
 </html>
 `;
-}
-
-function formatMinutes(total, t) {
-  const h = Math.floor(total / 60);
-  const m = Math.round(total % 60);
-  return h ? t('cli.manual_time_h', { h, m }) : t('cli.manual_time_min', { m });
 }

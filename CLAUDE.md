@@ -91,6 +91,7 @@ Es el modo por defecto porque la agrupación, la detección de errores de planti
 | `--out <carpeta>` | Dónde guardar el informe | `./lhmh-report` |
 | `--lang <es\|en>` | Idioma del informe y de los mensajes del terminal | El idioma del sistema si es español; si no, inglés |
 | `--viewport <mobile\|desktop\|both>` | Tamaño de pantalla del análisis | `both` |
+| `--auditor <nombre>` | Nombre de quien firma la auditoría; sale en la cabecera del resumen para cliente revisado, y solo ahí. Sin la opción, no sale | Ninguno |
 | `--depth <quick\|full>` | `quick`: solo comprobaciones esenciales y recorrido con Tab solo en inicio y camino crítico (apartado 8.3) | `full` |
 
 
@@ -379,7 +380,7 @@ Se lista en el informe para que nadie lo dé por revisado:
 
 ## 8. Comprobaciones manuales
 
-La herramienta genera una lista con casillas. Unas se incluyen siempre y otras solo si se detecta el componente. Cada comprobación lleva: qué hacer, qué tiene que pasar, qué criterio comprueba y cuánto tiempo aproximado lleva.
+La herramienta genera una lista con casillas. Unas se incluyen siempre y otras solo si se detecta el componente. Cada comprobación lleva: qué hacer, qué tiene que pasar, qué criterio comprueba y una checklist desplegable con los pasos (`manual.<id>.steps` en los archivos de idioma). El informe no muestra tiempos estimados (dependen de quien audita); los minutos siguen en `src/manual/minutes.js` y en el JSON.
 
 ### 8.1 Siempre
 
@@ -525,11 +526,19 @@ El informe lo presenta como información y con recomendaciones concretas (imáge
 - Debe pasar su propia auditoría sin errores.
 - **Capturas:** van incrustadas en base64 mientras sumen unos 5 MB o menos, para que el informe siga siendo un único archivo. Si pasan de ese tamaño, el HTML usa rutas relativas a `screenshots/` e `images/` y el terminal avisa de que hay que conservar esas carpetas junto al informe.
 - **Cabecera:** logotipo de la herramienta («LESS HUMAN / MORE HUMAN» en dos líneas, Inter ExtraBold trazada, `src/report/logo.js`) pequeño arriba a la izquierda (SVG con `currentColor`, en negativo sobre la cabecera); la autoría de Gorgona Studio queda en el pie. Jerarquía: h1 (web) > h2 (secciones) > h3 (grupos, por ejemplo «Bloqueantes · 4 hallazgos») > h4 (hallazgo o comprobación) > h5 (subapartados). Las cajas llevan `border-radius: 4px` (token `--radio-caja`). Los textos largos destacan con negrita las partes clave (marcador `**` en los archivos de idioma).
-- **Comprobaciones:** las pruebas de las comprobaciones asistidas van dentro de cada comprobación (con sus capturas), y al principio hay un filtro «Ver solo las que tienen indicios».
+- **Comprobaciones:** la sección abre explicando en qué consiste y que la herramienta no sustituye el criterio de una persona consultora de accesibilidad. Las pruebas de las comprobaciones asistidas van dentro de cada comprobación (con sus capturas), y al principio hay un filtro «Ver solo las que tienen indicios» que oculta también el bloque plegado de las que no tienen indicios.
+- **Bloques plegados por defecto:** criterios «No aplica (pendiente)», comprobaciones asistidas «Sin indicios, confirma tú», ejemplos de elementos a partir del primero, detalle del peso por página y metodología.
 - **Matriz:** además de exportar los veredictos a JSON se pueden importar (para no perder el trabajo al cambiar de navegador o repetir el análisis). Los recuentos son cajas independientes y el aviso «Auditoría incompleta» desaparece cuando no queda ningún criterio pendiente.
 - **Más allá de WCAG:** incluye los overlays y barras de accesibilidad detectados (apartado 7.8) y el resumen del banner de cookies.
 - Pie de página en todos los informes: "Generated with Less Human, More Human, an open-source tool by Gala Hidalgo, Gorgona Studio", con enlace al repositorio. También en la versión impresa.
 - Metadatos del HTML: `<meta name="generator" content="Less Human, More Human (Gorgona Studio)">`.
+
+### 10.5 Resumen para cliente (`summary.html`)
+
+Documento corto, en lenguaje claro, con más aire y sin tablas densas, para quien contrata la auditoría. La cabecera usa la identidad de Less Human, More Human; el pie mantiene la autoría. Cada resumen es un archivo HTML autocontenido que pasa su propia auditoría (WCAG 2.2 AA) y se imprime en A4.
+- **Preliminar:** se escribe en cada ejecución junto a `report.html`. Insignia «Resumen preliminar» y la nota «Resumen generado automáticamente: todavía no lo ha revisado ninguna persona.» Los criterios pendientes se llaman «por revisar manualmente» y se aclara que no son fallos. Muestra la fecha del análisis, no el auditor.
+- **Definitivo:** se descarga desde el botón «Exportar resumen para cliente» de la matriz del informe técnico, con los veredictos de la persona (el HTML lleva el resumen como plantilla y el navegador rellena los recuentos). Insignia «Resumen revisado», fecha del análisis, fecha de exportación y, solo si se pasó `--auditor`, «Auditoría firmada por». Está en el idioma del informe técnico (`--lang`).
+- Contenido: qué se ha analizado, estado general (recuentos por veredicto), por dónde empezar (las tres primeras mejoras, quién las hace y esfuerzo), lo que no se ha revisado, siguientes pasos y límites. Nunca dice que la web cumpla ni muestra una nota.
 
 ### 10.3 `report.json`
 

@@ -64,7 +64,8 @@ test('the nine sections come in order, each with a heading and a link in the nav
     assert.ok(html.includes(`<h2 id="h-${id}">`), id);
     assert.ok(html.includes(`<a href="#${id}">`), `nav link ${id}`);
   }
-  assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1);
+  const page = html.replace(/<script type="text\/html"[\s\S]*?<\/script>/, '');
+  assert.equal((page.match(/<h1[ >]/g) ?? []).length, 1);
 });
 
 test('the limits notice, the matrix with 55 criteria and the "audit incomplete" note are in the report', () => {
@@ -79,13 +80,17 @@ test('findings carry what, who, where and how to fix, with a code example when t
   assert.match(html, /<h4 id="f-1-t">/);
   assert.match(html, /<h5>How to fix it<\/h5>/);
   assert.match(html, /class="antes-despues"/);
-  assert.match(html, /<details><summary>Examples of affected elements/);
+  assert.match(html, /<h5>Examples of affected elements/);
+  assert.match(html, /<details><summary>Show the remaining/);
   assert.match(html, /<strong>/);
 });
 
 test('checkbox state, verdicts and the final mode are wired up', () => {
   assert.equal((html.match(/<input type="checkbox" data-check="/g) ?? []).length, data ? analyse(data).manual.checks.length : 0);
   assert.match(html, /id="solo-indicios"/);
+  assert.match(html, /<details class="checklist"/);
+  assert.doesNotMatch(html, /about \d+ min/);
+  assert.match(html, /does not replace the judgement of an accessibility consultant/);
   assert.match(html, /id="exportar"/);
   assert.match(html, /id="importar"/);
   assert.match(html, /id="version-final"/);
@@ -173,6 +178,65 @@ test('in the browser: verdicts update the counts, are saved, exported, imported,
       assert.ok((await p.locator('.comprobacion:visible').count()) < total);
     }
     assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('summary.html: the preliminary summary is written on every run and calls pending criteria "to review by hand"', async () => {
+  const summary = await readFile(dir('summary.html'), 'utf8');
+  assert.match(summary, /Preliminary summary/);
+  assert.match(summary, /Summary generated automatically: no person has reviewed it yet\./);
+  assert.match(summary, /To review by hand/);
+  assert.match(summary, /Analysis carried out on/);
+  assert.doesNotMatch(summary, /Audit signed by|Summary exported on/);
+  assert.doesNotMatch(summary, /Cumple|\bMeets\b|compliance score/);
+  assert.match(summary, /<meta name="generator"/);
+});
+
+test('summary.html and the reviewed summary exported from the report pass the audit; --auditor only shows in the reviewed one', async () => {
+  const analysis = analyse(data);
+  const withAuditor = buildReportHtml(data, analysis, createT('en'), { auditor: 'Ana Pérez' });
+  await writeFile(dir('report-auditor.html'), withAuditor);
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ acceptDownloads: true });
+    const p = await context.newPage();
+    await p.goto(`file://${dir('report-auditor.html')}`);
+    await p.selectOption('select[data-criterion="1.4.4"]', 'pass');
+    const [download] = await Promise.all([p.waitForEvent('download'), p.click('#exportar-resumen')]);
+    assert.equal(download.suggestedFilename(), 'summary.html');
+    const file = dir('summary-final.html');
+    await download.saveAs(file);
+    const reviewed = await readFile(file, 'utf8');
+    assert.match(reviewed, /Reviewed summary/);
+    assert.match(reviewed, /Audit signed by[\s\S]*Ana Pérez/);
+    assert.match(reviewed, /Summary exported on/);
+    assert.doesNotMatch(reviewed, /__EXPORTED__|BASE_CSS|Summary generated automatically/);
+    assert.match(reviewed, /@font-face/, 'the summary carries the report styles');
+    // No auditor: the line is not there.
+    const plain = await context.newPage();
+    await plain.goto(`file://${dir('report.html')}`);
+    const [d2] = await Promise.all([plain.waitForEvent('download'), plain.click('#exportar-resumen')]);
+    const file2 = dir('summary-final-noauditor.html');
+    await d2.saveAs(file2);
+    assert.doesNotMatch(await readFile(file2, 'utf8'), /Audit signed by/);
+    // The counts follow the verdicts.
+    const view = await context.newPage();
+    await view.goto(`file://${file}`);
+    assert.equal(await view.locator('[data-count="pass"]').innerText(), '1');
+    for (const f of [dir('summary.html'), file]) {
+      for (const scheme of ['light', 'dark']) {
+        for (const [width, height] of [[1366, 768], [390, 844]]) {
+          const c = await browser.newContext({ viewport: { width, height }, colorScheme: scheme });
+          const pg = await c.newPage();
+          await pg.goto(`file://${f}`);
+          const result = await new AxeBuilder({ page: pg }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+          assert.deepEqual(result.violations.map((v) => `${v.id}: ${v.nodes[0].target}`), [], `${path.basename(f)} ${scheme} ${width}`);
+          await c.close();
+        }
+      }
+    }
   } finally {
     await browser.close();
   }
