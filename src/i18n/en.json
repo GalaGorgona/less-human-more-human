@@ -998,5 +998,6 @@
   "report.review.evidence": "Evidence",
   "report.review.prev": "Previous (K)",
   "report.review.skip": "Skip (S)",
-  "report.review.shortcuts": "Shortcuts: C confirms the proposal, V changes the decision, S or J goes to the next one, K goes back, Esc exits."
+  "report.review.shortcuts": "Shortcuts: C confirms the proposal, V changes the decision, S or J goes to the next one, K goes back, Esc exits.",
+  "report.criterion_done": "Criterion completed: verdict and notes filled in"
 }

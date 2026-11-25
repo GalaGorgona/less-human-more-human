@@ -33,6 +33,24 @@
     for (const el of $$('[data-complete]')) el.hidden = incomplete;
   }
 
+  // A criterion is filled in when the person has chosen a verdict (by hand or by deciding its checks) and written a note.
+  function paintDone(id) {
+    const select = $(`select[data-criterion="${id}"]`);
+    const note = $(`input[data-note="${id}"]`);
+    const mark = $(`[data-done-for="${id}"]`);
+    if (!select || !mark) return;
+    const done = !!select.dataset.confirmed && !!note?.value.trim();
+    mark.replaceChildren();
+    mark.dataset.done = done ? 'true' : 'false';
+    if (done) {
+      const tick = document.createElement('span');
+      tick.setAttribute('aria-hidden', 'true'); tick.textContent = '✓';
+      const text = document.createElement('span');
+      text.className = 'sr-only'; text.textContent = data.text.done;
+      mark.append(tick, text);
+    }
+  }
+
   function applyCriterion(id) {
     const select = $(`select[data-criterion="${id}"]`);
     if (!select) return;
@@ -44,6 +62,7 @@
     if (readonly) readonly.textContent = saved.note ?? '';
     const slot = $(`[data-chip="${id}"]`);
     if (slot) slot.innerHTML = chip(select.value);
+    paintDone(id);
   }
 
   for (const select of $$('select[data-criterion]')) {
@@ -63,6 +82,7 @@
       save();
       const readonly = $(`[data-note-text="${id}"]`);
       if (readonly) readonly.textContent = note.value;
+      paintDone(id);
     });
   }
   for (const box of $$('input[data-check]')) {
@@ -100,23 +120,43 @@
       applyCriterion(id);
     }
   }
+  function paintDecisionText(el, d) {
+    if (!el) return;
+    el.replaceChildren();
+    el.classList.toggle('decidido', !!d);
+    if (d) {
+      const tick = document.createElement('span');
+      tick.className = 'tick'; tick.setAttribute('aria-hidden', 'true'); tick.textContent = '✓';
+      el.append(tick, document.createTextNode(` ${data.text.decided.replace('{decision}', data.text.decisions[d])}`));
+    } else el.textContent = data.text.undecided;
+  }
   function paintDecision(id) {
     const d = decisionOf(id);
     for (const radio of $$(`input[data-decision="${id}"]`)) radio.checked = radio.value === d;
-    const text = $(`[data-decision-text="${id}"]`);
-    if (text) text.textContent = d ? data.text.decided.replace('{decision}', data.text.decisions[d]) : data.text.undecided;
+    paintDecisionText($(`[data-decision-text="${id}"]`), d);
+    // The title checkbox of the check shows that it has been reviewed: it is ticked when a decision is taken.
+    const box = $(`input[data-check="${id}"]`);
+    if (box && d) { box.checked = d !== 'pending'; state.checks[id] = box.checked; }
     const article = $(`.comprobacion[data-check-id="${id}"]`);
     if (article) article.dataset.decided = d ? 'true' : 'false';
   }
   function setDecision(id, decision) {
     if (decision) state.decisions[id] = { decision, at: new Date().toISOString() }; else delete state.decisions[id];
-    save(); paintDecision(id);
+    paintDecision(id); save();
     syncCriteria(byId[id]?.wcag ?? []);
     updateCounts();
     if (typeof reviewRefresh === 'function') reviewRefresh();
   }
   for (const c of checks) paintDecision(c.id);
   syncCriteria([...new Set(checks.flatMap((c) => c.wcag))]);
+  // "Change" opens the panel with the four decisions; the button says whether it is open.
+  function wireChange(root) {
+    const button = $('button[data-change]', root);
+    const panel = $('.cambiar-panel', root);
+    if (!button || !panel) return;
+    button.addEventListener('click', () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', String(!panel.hidden)); button.lastElementChild.textContent = panel.hidden ? ' +' : ' −'; if (!panel.hidden) $('input', panel).focus(); });
+  }
+  for (const block of $$('.propuesta')) wireChange(block);
   for (const radio of $$('input[data-decision]')) radio.addEventListener('change', () => setDecision(radio.dataset.decision, radio.value));
   for (const button of $$('button[data-confirm]')) {
     button.addEventListener('click', () => setDecision(button.dataset.confirm, confirmOf[byId[button.dataset.confirm].proposal]));
@@ -151,15 +191,17 @@
       const block = $('.propuesta', article).cloneNode(true);
       block.removeAttribute('style');
       block.querySelectorAll('[name]').forEach((n) => { n.name = `rev-${n.name}`; });
+      block.querySelectorAll('[id]').forEach((n) => { n.id = `rev-${n.id}`; });
+      block.querySelectorAll('[aria-controls]').forEach((n) => n.setAttribute('aria-controls', `rev-${n.getAttribute('aria-controls')}`));
       const confirm = $('button[data-confirm]', block);
       if (confirm) confirm.addEventListener('click', () => { setDecision(c.id, confirmOf[c.proposal]); advance(); });
       for (const radio of $$('input[data-decision]', block)) radio.addEventListener('change', () => setDecision(c.id, radio.value));
-      const details = $('details.cambiar', block);
-      if (details) details.open = true;
+      wireChange(block);
+      const panel = $('.cambiar-panel', block);
+      if (panel) { panel.hidden = false; $('button[data-change]', block)?.setAttribute('aria-expanded', 'true'); }
       const d = decisionOf(c.id);
       for (const radio of $$('input[data-decision]', block)) radio.checked = radio.value === d;
-      const state_ = $('[data-decision-text]', block);
-      if (state_) state_.textContent = d ? data.text.decided.replace('{decision}', data.text.decisions[d]) : data.text.undecided;
+      paintDecisionText($('[data-decision-text]', block), d);
       box.append(block);
       const nav = document.createElement('div');
       nav.className = 'decision-fila';
@@ -191,7 +233,7 @@
       const key = event.key.toLowerCase();
       const c = checks[current];
       if (key === 'c' && c && $('button[data-confirm]', el('rev-decision'))) { event.preventDefault(); $('button[data-confirm]', el('rev-decision')).click(); }
-      else if (key === 'v') { event.preventDefault(); $('input[data-decision]', el('rev-decision'))?.focus(); }
+      else if (key === 'v') { event.preventDefault(); const panel = $('.cambiar-panel', el('rev-decision')); if (panel) panel.hidden = false; $('input[data-decision]', el('rev-decision'))?.focus(); }
       else if (key === 's' || key === 'j' || key === 'arrowright') { event.preventDefault(); show(current + 1); }
       else if (key === 'k' || key === 'arrowleft') { event.preventDefault(); show(current - 1); }
     });

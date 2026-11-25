@@ -371,10 +371,13 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     return `<div class="propuesta" data-proposal="${proposal}" style="grid-column:1/-1">
             <p><strong>${esc(t('report.proposal.label'))}</strong> <span class="prop prop-${proposal}">${esc(t(`report.proposal.${proposal}`))}</span> ${esc(t(`report.proposal.reason_${proposal}`))}</p>
             <div class="decision-fila">
-              ${proposal === 'review' ? '' : `<button type="button" data-confirm="${esc(c.id)}">${esc(t('report.confirm'))}</button>`}
-              <details class="cambiar"><summary>${esc(t('report.change'))}</summary><fieldset><legend class="sr-only">${esc(t('report.decision_for', { name: checkName(c) }))}</legend>${radios}</fieldset></details>
-              <span class="meta" data-decision-text="${esc(c.id)}" role="status"></span>
-            </div></div>`;
+              <div class="botones-decision">
+                ${proposal === 'review' ? '' : `<button type="button" data-confirm="${esc(c.id)}">${esc(t('report.confirm'))}</button>`}
+                <button type="button" class="cambiar-boton" data-change="${esc(c.id)}" aria-expanded="false" aria-controls="cambiar-${slugId(c.id)}">${esc(t('report.change'))}<span aria-hidden="true"> +</span></button>
+              </div>
+              <span class="veredicto-decidido" data-decision-text="${esc(c.id)}" role="status"></span>
+            </div>
+            <fieldset class="cambiar-panel" id="cambiar-${slugId(c.id)}" hidden><legend class="sr-only">${esc(t('report.decision_for', { name: checkName(c) }))}</legend>${radios}</fieldset></div>`;
   };
   const checkHtml = (c, sessionPages = []) => {
     const id = `c-${slugId(c.id)}`;
@@ -449,7 +452,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     const n = wcagName(row.id, t);
     const options = VERDICTS.map((v) => `<option value="${v}"${v === row.verdict ? ' selected' : ''}>${esc(t(`matrix.verdict.${v}`))}</option>`).join('');
     return `<tr>
-          <th scope="row">${esc(row.id)} <small>${esc(n.name ?? '')} · ${esc(row.level)} · ${esc(t(`matrix.automation.${row.automation}`))}</small></th>
+          <th scope="row" class="crit"><span class="hecho" data-done-for="${row.id}"></span>${esc(row.id)} <small>${esc(n.name ?? '')} · ${esc(row.level)} · ${esc(t(`matrix.automation.${row.automation}`))}</small></th>
           <td><span data-chip="${row.id}">${chip(row.verdict, t(`matrix.verdict.${row.verdict}`))}</span>
             <div class="edicion"><label class="meta" for="v-${slugId(row.id)}">${esc(t('report.verdict_for', { id: row.id }))}</label><select id="v-${slugId(row.id)}" data-criterion="${row.id}"${row.sources.findings.length || row.sources.related.length ? ' data-locked="true"' : ''}>${options}</select></div></td>
           <td>${originText(row)}</td>
@@ -545,7 +548,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     verdicts: Object.fromEntries(VERDICTS.map((v) => [v, { symbol: SYMBOLS[v], label: t(`matrix.verdict.${v}`), html: chipLabel(t(`matrix.verdict.${v}`)) }])),
     auditor,
     checks: manual.checks.map((c) => ({ id: c.id, anchor: `c-${slugId(c.id)}`, name: checkName(c), session: c.session, sessionName: t(`manual.session.${c.session}`), wcag: c.wcag, proposal: proposalOf(c) })),
-    text: { review_progress: t('report.review.progress'), review_prev: t('report.review.prev'), review_skip: t('report.review.skip'), review_done: t('report.review.done'), review_none: t('report.review.none'), decided: t('report.decided'), undecided: t('report.undecided'), decisions: Object.fromEntries(['fail', 'pass', 'na', 'pending'].map((v) => [v, t(`report.decision.${v}`)])), summary_exported: t('report.summary_exported'), showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
+    text: { review_progress: t('report.review.progress'), review_prev: t('report.review.prev'), review_skip: t('report.review.skip'), review_done: t('report.review.done'), review_none: t('report.review.none'), decided: t('report.decided'), done: t('report.criterion_done'), undecided: t('report.undecided'), decisions: Object.fromEntries(['fail', 'pass', 'na', 'pending'].map((v) => [v, t(`report.decision.${v}`)])), summary_exported: t('report.summary_exported'), showing: t('report.showing'), exported: t('report.exported'), imported: t('report.imported'), import_failed: t('report.import_failed') },
   };
   const json = JSON.stringify(clientData).replace(/</g, '\\u003c');
   // The client summary, ready to be filled in with the person's verdicts and downloaded from the matrix section.

@@ -266,3 +266,26 @@ dialog.revision::backdrop { background: rgba(0, 0, 0, .6); }
 .rev-atajos { padding: var(--e-3) var(--e-6); border-top: 1px solid var(--linea); margin: 0; }
 @media (max-width: 52rem) { .rev-cuerpo { grid-template-columns: 1fr; max-height: none; } .rev-prueba { border-right: 0; max-height: none; } dialog.revision { max-height: 98vh; overflow: auto; } }
 @media print { dialog.revision { display: none !important; } #iniciar-revision, .propuesta { display: none !important; } }
+
+/* Botones de decisión en un solo bloque, veredicto decidido en verde y criterios completados */
+:root { --ok: #0B6B2B; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ok: #6EE79A; } }
+:root[data-theme="dark"] { --ok: #6EE79A; }
+.botones-decision { display: inline-flex; align-items: stretch; }
+.botones-decision > button { box-sizing: border-box; height: 2.75rem; display: inline-flex; align-items: center; margin: 0; padding: 0 1.1rem; border-radius: 0; font: 500 var(--txt-sm)/1 var(--fuente); }
+.botones-decision > button:first-child { border-radius: var(--radio-caja) 0 0 var(--radio-caja); }
+.botones-decision > button + button { border-radius: 0 var(--radio-caja) var(--radio-caja) 0; background: transparent; color: var(--texto); border: 1px solid var(--texto); border-left-width: 0; }
+.botones-decision > button + button:hover { background: var(--acento); color: var(--negro); border-color: var(--acento); }
+.botones-decision > button:only-child { border-radius: var(--radio-caja); border-left-width: 1px; }
+.cambiar-panel { border: 0; padding: var(--e-3) 0 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-4); }
+.cambiar-panel[hidden] { display: none; }
+.veredicto-decidido { font-size: var(--txt-sm); color: var(--texto-suave); }
+.veredicto-decidido.decidido { font-size: 1.125rem; font-weight: 700; color: var(--ok); }
+.veredicto-decidido .tick { display: inline-block; margin-right: .15rem; font-weight: 800; }
+th.crit { position: relative; padding-left: 2rem; }
+.hecho { position: absolute; left: 0; top: var(--e-4); width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 800; line-height: 1; }
+.hecho[data-done="true"] { background: var(--ok); color: var(--fondo); }
+@media print { .hecho { display: none; } }
+.botones-decision > .cambiar-boton { background: transparent; color: var(--texto); border: 1px solid var(--texto); border-radius: var(--radio-caja); }
+.botones-decision > button + .cambiar-boton { border-left-width: 0; border-radius: 0 var(--radio-caja) var(--radio-caja) 0; }
+.botones-decision > .cambiar-boton:hover { background: var(--acento); color: var(--negro); border-color: var(--acento); }
