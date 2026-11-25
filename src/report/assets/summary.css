@@ -38,3 +38,4 @@ body { font-size: 1.0625rem; }
   .sello { background: #000 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .v-fail { background: #000 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.apertura { font-size: var(--txt-lg, 1.125rem); line-height: 1.5; font-weight: 400; }

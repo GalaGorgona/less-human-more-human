@@ -76,3 +76,27 @@ test('several pages: lists each page with why it entered and its findings', () =
   assert.match(es, /Páginas analizadas \(4\):/);
   assert.match(es, /página de contacto/);
 });
+
+test('summary.html: only explained rules, "not applicable" counted as to review, toolbars under other observations, client next steps', async () => {
+  const { buildSummaryHtml } = await import('../src/report/summary.js');
+  const f = (rule) => ({ rule, help: `axe help for ${rule}`, effort: 'content', scope: 'single', pageCount: 1 });
+  const analysis = {
+    startHere: [f('rule-without-explanation'), f('image-alt'), f('button-name')],
+    matrix: { criteria: Array(55).fill({}), counts: { fail: 2, possible: 3, pending: 40, na: 10, pass: 0 }, incomplete: true },
+    manual: { checks: Array(42).fill({}) },
+    external: { statement: { found: true }, thirdParty: [], documents: [] },
+    beyond: { overlays: [{ name: 'Toolbar', kind: 'toolbar', pageCount: 1 }] },
+  };
+  const data = { url: 'https://e.test/', mode: 'site', scannedAt: '2026-11-25T10:00:00Z', viewports: ['mobile'], pages: [{ url: 'https://e.test/', results: [{ viewport: 'mobile', violations: [] }] }] };
+  for (const lang of ['es', 'en']) {
+    const html = buildSummaryHtml(data, analysis, createT(lang), { mode: 'preliminary' }).replace(/<style>[\s\S]*?<\/style>/, '');
+    assert.doesNotMatch(html, /axe help for|rule-without-explanation/, 'no technical axe title');
+    assert.match(html, /<strong data-count="pending">50<\/strong>/, 'pending plus not applicable');
+    assert.doesNotMatch(html, />Cumple<|>Meets</);
+    assert.doesNotMatch(html, /42 (manual|comprobaciones)/, 'no number of manual checks for the client');
+    assert.match(html, /<h2 id="r4b">/, 'other observations');
+    assert.ok(html.indexOf('r4b') > html.indexOf('id="r4"'));
+  }
+  const final = buildSummaryHtml(data, analysis, createT('es'), { mode: 'final', auditor: 'A' });
+  assert.match(final, /data-count="na"/, 'the reviewed summary keeps its own not applicable box');
+});

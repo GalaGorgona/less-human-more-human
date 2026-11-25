@@ -17,7 +17,11 @@
 
   function updateCounts() {
     const counts = { fail: 0, possible: 0, pending: 0, na: 0, pass: 0 };
-    for (const select of $$('select[data-criterion]')) counts[select.value]++;
+    // A "not applicable" nobody has touched is still waiting for a person: it counts as to review.
+    for (const select of $$('select[data-criterion]')) {
+      const untouched = select.value === 'na' && select.querySelector('option[selected]')?.value === 'na' && !select.dataset.confirmed;
+      counts[untouched ? 'pending' : select.value]++;
+    }
     for (const el of $$('[data-count]')) el.textContent = counts[el.dataset.count];
     const incomplete = counts.pending > 0;
     for (const el of $$('[data-incomplete]')) el.hidden = !incomplete;
