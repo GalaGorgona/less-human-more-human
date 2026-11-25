@@ -74,7 +74,7 @@ test('saves findings.json with the findings of both viewports merged', async () 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Findings by impact level \(2 in total\)/);
   assert.match(r.stdout, /Where to start/);
-  assert.match(r.stdout, /Manual checks: \d+ \(about/);
+  assert.match(r.stdout, /Manual checks: \d+\./);
   assert.match(r.stdout, /Check if it exists: 7/);
   const { findings, summary, startHere, manual, components } = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
   const byRule = Object.fromEntries(findings.map((f) => [f.rule, f]));
@@ -84,7 +84,7 @@ test('saves findings.json with the findings of both viewports merged', async () 
   assert.equal(byRule['image-alt'].impact, 'serious', 'image-alt is Serious in the impact table');
   assert.deepEqual(summary.byLevel, { blocker: 1, serious: 1, moderate: 0, minor: 0 });
   assert.deepEqual(startHere.flatMap((e) => e.ids).sort(), findings.map((f) => f.id).sort());
-  assert.ok(manual.checks.length > 25 && manual.totalMinutes > 0, 'the manual checks are saved');
+  assert.ok(manual.checks.length > 25, 'the manual checks are saved');
   assert.deepEqual(components, {}, 'this page has no components');
   assert.match(r.stdout, /no cookie banner was found/i);
   assert.deepEqual(JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8')).cookieBanner, { found: false, pages: 0, of: 1, platforms: [] });

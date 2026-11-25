@@ -41,16 +41,6 @@ test('full mode runs the assisted checks, saves evidence and never says that som
   assert.doesNotMatch(raw, /"linksGeneric"/, 'the lists are not repeated in the raw results');
 });
 
-test('assisted checks lower the estimated minutes', async () => {
-  const out = await mkdtemp(path.join(os.tmpdir(), 'lhmh-'));
-  await cli(`${site.base}/p`, '--page', '--viewport', 'desktop', '--out', out);
-  const f = JSON.parse(await readFile(path.join(out, 'findings.json'), 'utf8'));
-  const by = (id) => f.manual.checks.find((c) => c.id === id);
-  assert.equal(by('alt-quality').minutes, 6, '10 min before');
-  assert.equal(by('link-purpose').minutes, 4);
-  assert.equal(by('reflow-320').minutes, 2, 'one page, 2 min per page');
-});
-
 test('quick mode says so clearly and lists only the essential checks', async () => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'lhmh-'));
   const r = await cli(`${site.base}/p`, '--page', '--viewport', 'desktop', '--depth', 'quick', '--out', out);

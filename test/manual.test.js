@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import axe from 'axe-core';
 import { CRITERIA, CRITERIA_A, CRITERIA_AA } from '../src/wcag/criteria.js';
 import { CHECKS, GROUPS } from '../src/manual/checks.js';
-import { MINUTES, MINUTES_IF_PRESENT } from '../src/manual/minutes.js';
 import { buildManual, pageSets, reviewChecks, componentsSummary, cookieBannerSummary } from '../src/manual/generate.js';
 import { AXE_TAGS } from '../src/scan/axeConfig.js';
 import { dictionary } from '../src/i18n/index.js';
@@ -41,24 +40,19 @@ test('every criterion that axe does not detect has a manual check that is not on
   assert.deepEqual(onlyIfExists, ['2.1.4', '2.5.4', '1.2.4'], 'only these three are left to "check if it exists"');
 });
 
-test('the catalogue is consistent: texts in both languages, minutes, groups and unique ids', () => {
+test('the catalogue is consistent: texts in both languages, steps, groups and unique ids', () => {
   const ids = CHECKS.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const c of CHECKS) {
     assert.ok(GROUPS.includes(c.group), `${c.id}: group`);
     assert.ok(c.wcag.length, `${c.id}: criteria`);
     assert.ok(['keyboard', 'main', 'process', 'sample', 'detected'].includes(c.pages), `${c.id}: pages`);
-    for (const part of ['name', 'do', 'expect']) {
+    for (const part of ['name', 'do', 'expect', 'steps']) {
       assert.ok(en[`manual.${c.id}.${part}`], `en manual.${c.id}.${part}`);
       assert.ok(es[`manual.${c.id}.${part}`], `es manual.${c.id}.${part}`);
     }
-    assert.ok(MINUTES[c.id]?.minutes > 0, `${c.id}: minutes (src/manual/minutes.js)`);
   }
-  for (const id of Object.keys(MINUTES)) assert.ok(id === 'review' || ids.includes(id), `minutes for unknown check ${id}`);
-  for (const id of Object.keys(MINUTES_IF_PRESENT)) assert.ok(ids.includes(id));
   for (const g of GROUPS) assert.ok(en[`manual.group.${g}`] && es[`manual.group.${g}`], `group ${g}`);
-  const exists = CHECKS.filter((c) => c.group === 'exists' || c.fallback === 'exists');
-  for (const c of exists) assert.ok(MINUTES[c.id].minutes <= 2, `${c.id}: "check if it exists" takes 1 or 2 minutes`);
 });
 
 // A small scanned site: results with components and incomplete axe items.
@@ -77,7 +71,8 @@ test('without any component: the fixed checks, and the quick "check if it exists
   assert.deepEqual(m.checks.filter((c) => c.group === 'exists').map((c) => c.id).sort(), ['cookie-banner', 'language-parts', 'live-captions', 'motion-actuation', 'process-review', 'shortcuts', 'time-limit']);
   assert.equal(m.checks.filter((c) => c.group === 'component').length, 0);
   assert.deepEqual(by(m, 'time-limit').reason, { code: 'exists' });
-  assert.equal(m.totalMinutes, m.checks.reduce((n, c) => n + c.minutes, 0));
+  assert.ok(m.checks.every((c) => !('minutes' in c)), 'no time estimates');
+  assert.ok(!('totalMinutes' in m));
 });
 
 test('a detected component adds its checks, with the pages where it was found', () => {
@@ -107,9 +102,7 @@ test('time limit and process: with a signal they become full checks, without it 
   const without = buildManual(data([pg('/', 'home', ['home'])]));
   const withSignal = buildManual(data([pg('/', 'home', ['home'], { 'time-limit': { count: 1 } }), pg('/pago', 'single', ['critical'], { payment: { count: 1 } })], { process: [{ url: U('/pago'), step: 1 }] }));
   assert.equal(by(without, 'time-limit').group, 'exists');
-  assert.equal(by(without, 'time-limit').minutes, 2);
   assert.equal(by(withSignal, 'time-limit').group, 'component');
-  assert.equal(by(withSignal, 'time-limit').minutes, MINUTES_IF_PRESENT['time-limit'].minutes);
   assert.equal(by(withSignal, 'process-review').group, 'component');
   assert.deepEqual(by(withSignal, 'process-review').pages, [U('/pago')]);
   const onlyCritical = buildManual(data([pg('/', 'home', ['home']), pg('/reserva', 'single', ['critical'])], { process: [{ url: U('/reserva'), step: 1 }] }));
@@ -141,7 +134,6 @@ test('keyboard checks cover the home page, the critical path and one page per pa
   assert.deepEqual(sets.process, [U('/pago')]);
   const m = buildManual(d);
   assert.deepEqual(by(m, 'kb-tab-walk').pages, sets.keyboard);
-  assert.equal(by(m, 'kb-tab-walk').minutes, MINUTES['kb-tab-walk'].minutes * 4, 'minutes per page to check');
   assert.deepEqual(by(m, 'screen-reader-nvda').pages, [U('/pago')]);
   assert.deepEqual(by(m, 'alt-quality').pages, [], 'an empty list means any page of the sample');
 });

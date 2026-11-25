@@ -380,7 +380,7 @@ Se lista en el informe para que nadie lo dé por revisado:
 
 ## 8. Comprobaciones manuales
 
-La herramienta genera una lista con casillas. Unas se incluyen siempre y otras solo si se detecta el componente. Cada comprobación lleva: qué hacer, qué tiene que pasar, qué criterio comprueba y una checklist desplegable con los pasos (`manual.<id>.steps` en los archivos de idioma). El informe no muestra tiempos estimados (dependen de quien audita); los minutos siguen en `src/manual/minutes.js` y en el JSON.
+La herramienta genera una lista con casillas. Unas se incluyen siempre y otras solo si se detecta el componente. Cada comprobación lleva: qué hacer, qué tiene que pasar, qué criterio comprueba y una checklist desplegable con los pasos (`manual.<id>.steps` en los archivos de idioma). No se estiman tiempos en ningún sitio (informe, terminal ni JSON): dependen de quien audita.
 
 ### 8.1 Siempre
 
@@ -454,7 +454,7 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 
 ### 8.3 Comprobaciones asistidas
 
-**Regla general:** la herramienta reúne pruebas y señala indicios; nunca marca "Cumple". Cada comprobación asistida dice **"Indicios de fallo"**, **"Sin indicios, confirma tú"** o **"No se pudo comprobar"**, con las pruebas a la vista (elementos, capturas, listas). Que no haya indicios no significa que no haya fallo. Las comprobaciones asistidas llevan menos minutos estimados (`MINUTES_ASSISTED` en `src/manual/minutes.js`), porque la persona parte de las pruebas y no de cero.
+**Regla general:** la herramienta reúne pruebas y señala indicios; nunca marca "Cumple". Cada comprobación asistida dice **"Indicios de fallo"**, **"Sin indicios, confirma tú"** o **"No se pudo comprobar"**, con las pruebas a la vista (elementos, capturas, listas). Que no haya indicios no significa que no haya fallo.
 
 1. **Ventana estrecha (320 px)** (1.4.10): viewport de 320×568 en todas las páginas de la muestra; indicios si hay scroll horizontal. Lista los elementos más externos que se salen (salvo tablas, imágenes, vídeo, iframes, canvas, `pre` y svg) y guarda una captura con ellos marcados.
 2. **Recorrido con Tab** (solo escritorio en la v0.1): página de inicio, camino crítico y una página por tipo de plantilla, hasta 200 pulsaciones. Detecta:
@@ -474,11 +474,10 @@ Cómo detectar cada componente: por roles y etiquetas (`form`, `dialog`, `[aria-
 ### 8.4 Cómo se arma la lista
 
 - **Grupos:** teclado, zoom y reflujo, contenido, lector de pantalla, móvil, pantalla y movimiento, coherencia, más comprobaciones (criterios que no cubre ninguna otra, como 1.3.3, 1.4.5, 2.3.1, 2.4.5, 2.5.2 y el contraste no textual), "por lo que se ha detectado", "Comprueba si existe" y "Axe no pudo decidir".
-- **Comprueba si existe:** comprobaciones de 1 o 2 minutos cada una, para lo que no se puede detectar con fiabilidad (atajos de una tecla, subtítulos en directo, activación por movimiento, y tiempo límite y proceso de pago cuando no hay señal).
+- **Comprueba si existe:** comprobaciones rápidas, para lo que no se puede detectar con fiabilidad (atajos de una tecla, subtítulos en directo, activación por movimiento, y tiempo límite y proceso de pago cuando no hay señal).
 - **Resultados `incomplete` de axe:** cada regla en la que axe no pudo decidir se convierte en una comprobación manual con los elementos concretos que hay que revisar (hasta cinco ejemplos, con su selector y su HTML).
 - **Páginas:** las comprobaciones de teclado se hacen en la página de inicio, en las del camino crítico y en una página por cada tipo de plantilla. Las de lector de pantalla y móvil, en el camino crítico (o en la página de inicio si no hay). Las de un componente, en las páginas donde se detectó.
-- **Tiempos:** los estima la herramienta y viven en un único archivo editable, `src/manual/minutes.js`. Algunas comprobaciones multiplican por el número de páginas.
-- **Datos:** `findings.json` guarda `components` (por página), `cookieBanner` (resumen) y `manual` (lista, páginas, motivo y minutos de cada una).
+- **Datos:** `findings.json` guarda `components` (por página), `cookieBanner` (resumen) y `manual` (lista, páginas y motivo de cada una).
 
 ---
 

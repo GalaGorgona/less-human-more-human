@@ -125,12 +125,6 @@ function findingLines(index, f, t) {
   return lines;
 }
 
-function minutesText(total, t) {
-  const h = Math.floor(total / 60);
-  const m = Math.round(total % 60);
-  return h ? t('cli.manual_time_h', { h, m }) : t('cli.manual_time_min', { m });
-}
-
 // The manual checks and the components found, short: the full list is in findings.json.
 // Detail of an assisted check for the terminal, from its evidence: [key, values].
 function assistDetail(id, e) {
@@ -166,7 +160,7 @@ export function manualLines(analysis, t, data = null) {
   const { manual, components } = analysis;
   const lines = [''];
   if (manual.depth === 'quick') lines.push(t('cli.manual_quick', { count: manual.checks.length, omitted: manual.omitted }));
-  lines.push(t('cli.manual_header', { count: manual.checks.length, time: minutesText(manual.totalMinutes, t) }));
+  lines.push(t('cli.manual_header', { count: manual.checks.length }));
   const fixed = ['keyboard', 'zoom', 'content', 'screenreader', 'mobile', 'display', 'consistency', 'more'].filter((g) => manual.byGroup[g]);
   lines.push('  ' + t('cli.manual_groups', { groups: fixed.map((g) => `${t(`manual.group.${g}`)} ${manual.byGroup[g]}`).join(' · ') }));
   lines.push(...assistedLines(manual, data, t));

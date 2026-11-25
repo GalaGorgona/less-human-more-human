@@ -1,6 +1,5 @@
 // Builds the list of manual checks for a website from what was found (CLAUDE.md, section 8).
 import { CHECKS, GROUPS } from './checks.js';
-import { MINUTES, MINUTES_IF_PRESENT, MINUTES_ASSISTED, DEFAULT_MINUTES } from './minutes.js';
 import { summariseAssist, isEssential } from '../assist/summary.js';
 import { wcagFromTags } from '../analyze/normalize.js';
 
@@ -81,11 +80,11 @@ export function reviewChecks(data) {
     .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id))
     .map((r) => ({
       id: `review:${r.id}`, group: 'review', rule: r.id, help: r.help, wcag: r.wcag, pages: [...r.pages].sort(), occurrences: r.count,
-      examples: r.examples, reason: { code: 'review' }, minutes: MINUTES.review.minutes,
+      examples: r.examples, reason: { code: 'review' },
     }));
 }
 
-// Returns { checks, totalMinutes, byGroup }. The checks are ordered by group; the catalogue order is kept inside each group.
+// Returns { checks, byGroup }. The checks are ordered by group; the catalogue order is kept inside each group.
 export function buildManual(data) {
   const pages = analysedPages(data);
   const comps = new Map(pages.map((p) => [p.url, pageComponents(p)]));
@@ -126,10 +125,7 @@ export function buildManual(data) {
         urls = [];
       } else continue;
     }
-    const full = present && reason.code !== 'exists';
-    const base = (full && MINUTES_IF_PRESENT[check.id]) || MINUTES[check.id] || DEFAULT_MINUTES;
-    const minutes = base.minutes * (base.perPage ? Math.max(1, urls.length) : 1);
-    const entry = { id: check.id, group, wcag: check.wcag, pages: urls, reason, minutes };
+    const entry = { id: check.id, group, wcag: check.wcag, pages: urls, reason };
     if (check.when !== 'always' && check.when !== 'exists' && check.when !== 'multilingual' && check.when !== 'process' && present) {
       const d = detail(check.when);
       delete d.count;
@@ -139,14 +135,12 @@ export function buildManual(data) {
   }
   checks.push(...reviewChecks(data));
 
-  // Assisted checks: the evidence gathered by the tool, and less time for the person.
+  // Assisted checks: the evidence gathered by the tool.
   const assisted = summariseAssist(data);
   for (const entry of checks) {
     const a = assisted[entry.id];
     if (!a) continue;
     entry.assist = a;
-    const faster = MINUTES_ASSISTED[entry.id];
-    if (faster && a.verdict !== 'unable') entry.minutes = Math.round(faster.minutes * (faster.perPage ? Math.max(1, entry.pages.length) : 1) * 10) / 10;
   }
 
   // Quick mode: only the essential checks.
@@ -161,7 +155,7 @@ export function buildManual(data) {
   checks.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 
   const byGroup = Object.fromEntries(GROUPS.map((g) => [g, checks.filter((c) => c.group === g).length]));
-  return { depth, omitted: total - checks.length, generated, checks, totalMinutes: Math.round(checks.reduce((n, c) => n + c.minutes, 0)), byGroup };
+  return { depth, omitted: total - checks.length, generated, checks, byGroup };
 }
 
 // The components found, for findings.json: { url: { id: detail } } and a count of pages per component.
