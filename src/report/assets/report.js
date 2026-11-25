@@ -224,7 +224,8 @@
       box.replaceChildren();
       const block = $('.propuesta', article).cloneNode(true);
       block.removeAttribute('style');
-      block.querySelectorAll('[name]').forEach((n) => { n.name = `rev-${n.name}`; });
+      // No shared name here: each option is its own Tab stop (a native radio group would be a single stop with arrow keys).
+      block.querySelectorAll('input[type=radio]').forEach((n) => n.removeAttribute('name'));
       block.querySelectorAll('[id]').forEach((n) => { n.id = `rev-${n.id}`; });
       block.querySelectorAll('[aria-controls]').forEach((n) => n.setAttribute('aria-controls', `rev-${n.getAttribute('aria-controls')}`));
       const confirm = $('button[data-confirm]', block);
@@ -271,6 +272,16 @@
     });
     el('rev-salir').addEventListener('click', () => dialog.close());
     dialog.addEventListener('keydown', (event) => {
+      // Keep the focus inside the dialog while it is open: Tab from the last control goes to the first, Shift+Tab the other way. Esc closes it (native).
+      if (event.key === 'Tab') {
+        const stops = $$('a[href], button, input, select, textarea, summary, [tabindex]', dialog).filter((n) => n.tabIndex >= 0 && !n.disabled && !n.closest('[hidden]') && n.getClientRects().length);
+        if (!stops.length) return;
+        const at = stops.indexOf(document.activeElement);
+        const last = stops.length - 1;
+        if (event.shiftKey && at <= 0) { event.preventDefault(); stops[last].focus(); }
+        else if (!event.shiftKey && at === last) { event.preventDefault(); stops[0].focus(); }
+        return;
+      }
       // Radios and buttons keep their own keys; only text fields and selects swallow the shortcuts.
       if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input:not([type=radio]):not([type=checkbox]), textarea, select')) return;
       const key = event.key.toLowerCase();
@@ -278,7 +289,7 @@
       const onRadio = !!event.target.matches?.('input[type=radio]');
       if (key === 'c' && c && $('button[data-confirm]', el('rev-decision'))) { event.preventDefault(); $('button[data-confirm]', el('rev-decision')).click(); }
       else if (c && ['1', '2', '3', '4'].includes(key)) { event.preventDefault(); setDecision(c.id, DECISION_KEYS[Number(key) - 1]); advance(); }
-      else if (key === 'enter' && onRadio) { event.preventDefault(); advance(); }
+      else if (key === 'enter' && onRadio && c) { event.preventDefault(); setDecision(c.id, event.target.value); advance(); }
       else if (key === 'v') { event.preventDefault(); const panel = $('.cambiar-panel', el('rev-decision')); if (panel) panel.hidden = false; $('input[data-decision]', el('rev-decision'))?.focus(); }
       else if (key === 's' || key === 'j' || (key === 'arrowright' && !onRadio)) { event.preventDefault(); show(current + 1); }
       else if (key === 'k' || (key === 'arrowleft' && !onRadio)) { event.preventDefault(); show(current - 1); }

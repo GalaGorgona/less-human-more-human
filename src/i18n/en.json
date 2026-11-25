@@ -998,7 +998,7 @@
   "report.review.evidence": "Evidence",
   "report.review.prev": "Previous (K)",
   "report.review.skip": "Next (S)",
-  "report.review.shortcuts": "Shortcuts: 1 Does not meet, 2 Meets, 3 Not applicable, 4 Pending (decide and move on); C confirms the proposal; V picks with the arrows and Enter moves on; S or J next, K previous, Esc exits.",
+  "report.review.shortcuts": "Shortcuts: 1 Does not meet, 2 Meets, 3 Not applicable, 4 Pending (decide and move on). Or with Tab: it walks the options and Enter decides the focused one and moves on. C confirms the proposal, S or J next, K previous, Esc exits.",
   "report.criterion_done": "Criterion reviewed",
   "report.in_matrix": "In the coverage matrix:",
   "report.matrix_missing": "checks still to decide: {count}",

@@ -998,7 +998,7 @@
   "report.review.evidence": "Prueba",
   "report.review.prev": "Anterior (K)",
   "report.review.skip": "Siguiente (S)",
-  "report.review.shortcuts": "Atajos: 1 No cumple, 2 Cumple, 3 No aplica, 4 Pendiente (deciden y pasan a la siguiente); C confirma la propuesta; V elige con las flechas y Intro pasa a la siguiente; S o J siguiente, K anterior, Esc sale.",
+  "report.review.shortcuts": "Atajos: 1 No cumple, 2 Cumple, 3 No aplica, 4 Pendiente (deciden y pasan a la siguiente). También con Tab: recorre las opciones y Intro decide la enfocada y pasa a la siguiente. C confirma la propuesta, S o J siguiente, K anterior, Esc sale.",
   "report.criterion_done": "Criterio revisado",
   "report.in_matrix": "En la matriz de cobertura:",
   "report.matrix_missing": "comprobaciones por decidir: {count}",

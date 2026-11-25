@@ -360,13 +360,18 @@ test('in the browser: findings are split into severity tabs, and review mode can
     assert.equal(await p.evaluate((id) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('lhmh:'))))?.decisions?.[id]?.decision, first), 'pass');
     const second = await idOf();
     await p.keyboard.press('v');
-    await p.keyboard.press('ArrowDown'); // radios: arrows choose (focus starts on the first radio, "does not meet")
+    await p.keyboard.press('Tab'); // each option is a Tab stop: first "does not meet", now "meets"
+    assert.equal(await p.evaluate(() => document.activeElement.value), 'pass');
     await p.keyboard.press('Enter');
     assert.notEqual(await idOf(), second, 'Enter on a radio moves to the next check');
     const decided = await p.evaluate((id) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('lhmh:')))).decisions[id].decision, second);
     assert.equal(decided, 'pass');
     assert.equal(await p.evaluate(() => document.activeElement.id), 'rev-decision-t', 'focus stays on the decision so the next key works');
+    // The focus stays inside the dialog however many times you Tab, in both directions; Escape closes it.
+    for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); assert.equal(await p.evaluate(() => !!document.activeElement.closest('dialog#revision')), true); }
+    for (let i = 0; i < 40; i++) { await p.keyboard.press('Shift+Tab'); assert.equal(await p.evaluate(() => !!document.activeElement.closest('dialog#revision')), true); }
     await p.keyboard.press('Escape');
+    assert.equal(await p.locator('dialog#revision').evaluate((d) => d.open), false);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
