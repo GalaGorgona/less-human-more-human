@@ -164,8 +164,8 @@ export function manualLines(analysis, t, data = null) {
   const lines = [''];
   if (manual.depth === 'quick') lines.push(t('cli.manual_quick', { count: manual.checks.length, omitted: manual.omitted }));
   lines.push(t('cli.manual_header', { count: manual.checks.length }));
-  const fixed = ['keyboard', 'zoom', 'content', 'screenreader', 'mobile', 'display', 'consistency', 'more'].filter((g) => manual.byGroup[g]);
-  lines.push('  ' + t('cli.manual_groups', { groups: fixed.map((g) => `${t(`manual.group.${g}`)} ${manual.byGroup[g]}`).join(' · ') }));
+  const sessions = Object.entries(manual.bySession).filter(([, s]) => s.count);
+  lines.push('  ' + t('cli.manual_groups', { groups: sessions.map(([id, s]) => `${t(`manual.session.${id}`)} ${s.count}`).join(' · ') }));
   lines.push(...assistedLines(manual, data, t));
   const detected = manual.checks.filter((c) => c.group === 'component');
   if (detected.length) {

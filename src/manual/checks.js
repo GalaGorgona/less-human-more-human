@@ -67,5 +67,32 @@ export const CHECKS = [
   c('motion-actuation', 'exists', 'exists', ['2.5.4'], 'sample'),
 ];
 
+// The ten work sessions: the checks are done session by session, with the same pages and the same tool open.
+export const SESSIONS = ['keyboard', 'zoom', 'color', 'consistency', 'display', 'content', 'forms', 'screenreader', 'mobile', 'exists'];
+const SESSION_OF = {
+  'kb-tab-walk': 'keyboard', 'kb-skip-link': 'keyboard', 'kb-focus-visible': 'keyboard', 'kb-focus-order': 'keyboard', 'kb-activate': 'keyboard',
+  'kb-menus': 'keyboard', 'kb-escape': 'keyboard', 'kb-no-traps': 'keyboard', 'kb-no-context-change': 'keyboard',
+  'modal-focus': 'keyboard', 'carousel': 'keyboard', 'date-range': 'keyboard', 'embed-focus': 'keyboard', 'cookie-banner': 'keyboard', 'third-party-keyboard': 'keyboard',
+  'zoom-200': 'zoom', 'reflow-320': 'zoom', 'text-spacing': 'zoom',
+  'color-only': 'color', 'non-text-contrast': 'color',
+  'consistency': 'consistency', 'multiple-ways': 'consistency',
+  'forced-colors': 'display', 'reduced-motion': 'display', 'hover-focus-content': 'display', 'animations': 'display', 'flashing': 'display', 'video-background': 'display',
+  'alt-quality': 'content', 'link-purpose': 'content', 'headings-outline': 'content', 'sensory-instructions': 'content', 'images-of-text': 'content', 'language-parts': 'content',
+  'video-captions': 'content', 'video-alternative': 'content', 'video-controls': 'content', 'audio-alternative': 'content', 'audio-autoplay': 'content',
+  'form-errors': 'forms', 'form-on-input': 'forms', 'login-captcha': 'forms', 'process-review': 'forms', 'time-limit': 'forms',
+  'screen-reader-nvda': 'screenreader', 'screen-reader-voiceover': 'screenreader',
+  'mobile-journey': 'mobile', 'pointer-cancel': 'mobile',
+};
+// Where the checks that axe could not decide go, by rule; the rest go with the screen reader (they are mostly about ARIA and structure).
+const REVIEW_SESSION = {
+  'color-contrast': 'color', 'link-in-text-block': 'color', 'label': 'forms', 'video-caption': 'content',
+  'scrollable-region-focusable': 'keyboard', 'nested-interactive': 'keyboard', 'aria-hidden-focus': 'keyboard',
+};
+export function sessionOf(check) {
+  if (check.group === 'exists') return 'exists';
+  if (check.group === 'review') return REVIEW_SESSION[check.rule] ?? 'screenreader';
+  return SESSION_OF[check.id] ?? 'content';
+}
+
 // Order of the groups in the list.
 export const GROUPS = ['keyboard', 'zoom', 'content', 'screenreader', 'mobile', 'display', 'consistency', 'more', 'component', 'exists', 'review'];

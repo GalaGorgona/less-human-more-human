@@ -6,7 +6,7 @@ import path from 'node:path';
 import { LEVELS } from '../analyze/impact.js';
 import { explain, wcagName } from '../analyze/explanations.js';
 import { VERDICTS } from '../analyze/matrix.js';
-import { GROUPS } from '../manual/checks.js';
+import { SESSIONS } from '../manual/checks.js';
 import { reviewTitle } from '../manual/generate.js';
 import { reasonText, ruleHelp, titleOf, scopeText, viewportLabel, errorReason, formatBytes, durationText } from '../cli/summary.js';
 import { LOGO_SVG } from './logo.js';
@@ -362,7 +362,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
     const key = `manual.${c.group === 'review' ? 'review' : c.id}.steps`;
     return `<details class="checklist" style="grid-column:1/-1"><summary>${esc(t('report.checklist'))}</summary><ul>${t(key).split('\n').map((step) => `<li>${xs(step)}</li>`).join('')}</ul></details>`;
   };
-  const checkHtml = (c) => {
+  const checkHtml = (c, sessionPages = []) => {
     const id = `c-${slugId(c.id)}`;
     const a = c.assist;
     const [verdict, symbol] = a ? ASSIST_CHIP[a.verdict] : [];
@@ -377,10 +377,18 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
           <div class="lectura" style="grid-column:1/-1"><p><strong>${esc(t('report.check_do'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.do`, vars))}</p><p><strong>${esc(t('report.check_expect'))}</strong> ${esc(t(`manual.${c.group === 'review' ? 'review' : c.id}.expect`, vars))}</p></div>
           ${checklist(c)}
           ${evidence(c)}${reviewExamples}
-          ${c.pages.length ? `<details style="grid-column:1/-1"><summary>${esc(t('report.check_pages', { count: c.pages.length }))}</summary><ul class="lista-simple">${c.pages.map((u) => `<li>${link(u)}</li>`).join('')}</ul></details>` : ''}
+          ${c.pages.length && c.pages.length !== sessionPages.length ? `<details style="grid-column:1/-1"><summary>${esc(t('report.check_pages', { count: c.pages.length }))}</summary><ul class="lista-simple">${c.pages.map((u) => `<li>${link(u)}</li>`).join('')}</ul></details>` : ''}
         </article>`;
   };
-  const renderGroups = (list) => GROUPS.filter((g) => list.some((c) => c.group === g)).map((g) => `<h3 class="grupo-manual">${esc(t(`manual.group.${g}`))} <span class="meta">${list.filter((c) => c.group === g).length}</span></h3>${list.filter((c) => c.group === g).map(checkHtml).join('')}`).join('');
+  // One block per work session: its pages are listed once, and its checks go inside.
+  const renderGroups = (list) => SESSIONS.filter((s) => list.some((c) => c.session === s)).map((s) => {
+    const inSession = list.filter((c) => c.session === s);
+    const pages = manual.bySession?.[s]?.pages ?? [];
+    return `<section class="sesion" aria-labelledby="ses-${s}"><h3 class="grupo-manual" id="ses-${s}">${esc(t(`manual.session.${s}`))} <span class="meta">${esc(t.plural('report.checks_count', inSession.length))}</span></h3>
+      <p class="lectura">${esc(t(`manual.session_need.${s}`))}</p>
+      ${pages.length ? `<details class="paginas-sesion"><summary>${esc(t('report.session_pages', { count: pages.length }))}</summary><ul class="lista-simple">${pages.map((u) => `<li>${link(u)}</li>`).join('')}</ul></details>` : ''}
+      ${inSession.map((c) => checkHtml(c, pages)).join('')}</section>`;
+  }).join('');
   const isClean = (c) => c.assist?.verdict === 'no-signs';
   const openChecks = manual.checks.filter((c) => !isClean(c));
   const cleanChecks = manual.checks.filter(isClean);

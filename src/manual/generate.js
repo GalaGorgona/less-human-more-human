@@ -1,5 +1,5 @@
 // Builds the list of manual checks for a website from what was found (CLAUDE.md, section 8).
-import { CHECKS, GROUPS } from './checks.js';
+import { CHECKS, GROUPS, SESSIONS, sessionOf } from './checks.js';
 import { summariseAssist, isEssential } from '../assist/summary.js';
 import { wcagFromTags } from '../analyze/normalize.js';
 import { axeHelp } from '../i18n/index.js';
@@ -156,10 +156,16 @@ export function buildManual(data) {
     checks.length = 0;
     checks.push(...kept);
   }
-  checks.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+  for (const c of checks) c.session = sessionOf(c);
+  checks.sort((a, b) => SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session));
 
   const byGroup = Object.fromEntries(GROUPS.map((g) => [g, checks.filter((c) => c.group === g).length]));
-  return { depth, omitted: total - checks.length, generated, checks, byGroup };
+  // Each session lists its pages once: the pages of all its checks.
+  const bySession = Object.fromEntries(SESSIONS.map((s) => {
+    const list = checks.filter((c) => c.session === s);
+    return [s, { count: list.length, pages: [...new Set(list.flatMap((c) => c.pages))] }];
+  }));
+  return { depth, omitted: total - checks.length, generated, checks, byGroup, bySession };
 }
 
 // The components found, for findings.json: { url: { id: detail } } and a count of pages per component.

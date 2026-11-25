@@ -152,7 +152,7 @@ test('axe "incomplete" results become checks with the elements to review, withou
   assert.deepEqual(review[0].wcag, ['1.4.3']);
   const m = buildManual(d);
   assert.equal(m.checks.filter((c) => c.group === 'review').length, 2);
-  assert.equal(m.checks.at(-1).group, 'review', 'review checks go last');
+  assert.ok(m.checks.filter((c) => c.group === 'review').every((c) => c.session), 'every review check belongs to a session');
 });
 
 test('the components found are summarised per page and per component', () => {
@@ -176,4 +176,17 @@ test('cookie banner: found on some pages, with what the keyboard test says; or a
   assert.equal(by(buildManual(d), 'cookie-banner').group, 'component');
   assert.equal(by(buildManual(d), 'cookie-banner').detail.closableWithKeyboard, false, 'closable only if it is so on every page');
   assert.equal(by(buildManual(data([pg('/', 'home', ['home'])])), 'cookie-banner').group, 'exists', 'no banner found: check if it exists');
+});
+
+test('every check belongs to one of the ten sessions, in order, and each session lists its pages once', async () => {
+  const { SESSIONS, CHECKS, sessionOf } = await import('../src/manual/checks.js');
+  assert.equal(SESSIONS.length, 10);
+  for (const c of CHECKS) assert.ok(SESSIONS.includes(sessionOf(c)), `${c.id}: session`);
+  for (const lang of [en, es]) for (const s of SESSIONS) assert.ok(lang[`manual.session.${s}`] && lang[`manual.session_need.${s}`], `session ${s}`);
+  const m = buildManual(data([pg('/', 'home', ['home'], { form: {} })]));
+  assert.ok(m.checks.every((c) => SESSIONS.includes(c.session)));
+  const order = m.checks.map((c) => SESSIONS.indexOf(c.session));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'checks come session by session');
+  for (const s of SESSIONS) assert.equal(new Set(m.bySession[s].pages).size, m.bySession[s].pages.length, 'pages once');
+  assert.equal(m.bySession.keyboard.count, m.checks.filter((c) => c.session === 'keyboard').length);
 });
