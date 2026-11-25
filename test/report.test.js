@@ -306,6 +306,7 @@ test('in the browser: every check has a proposal, "Confirm" and "Change" reach t
     const first = await p.locator('#rev-decision-t').innerText();
     await p.keyboard.press('s');
     assert.notEqual(await p.locator('#rev-decision-t').innerText(), first);
+    assert.equal(await p.locator('#rev-barra').evaluate((b) => b.value), Number((await p.locator('#rev-contador').innerText()).match(/^Check (\d+)/)[1]), 'the bar follows the position');
     await p.keyboard.press('k');
     assert.equal(await p.locator('#rev-decision-t').innerText(), first);
     assert.match(await p.locator('#rev-hechas').innerText(), /^\d+ of \d+ decided$/);

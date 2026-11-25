@@ -190,7 +190,7 @@
   let reviewRefresh = null;
   if (dialog && typeof dialog.showModal === 'function' && checks.length) {
     const el = (id) => $(`#${id}`, dialog);
-    const decidedCount = () => checks.filter((c) => decisionOf(c.id)).length;
+    const decidedCount = () => checks.filter((c) => { const d = decisionOf(c.id); return d && d !== 'pending'; }).length;
     function show(index) {
       current = Math.max(0, Math.min(checks.length - 1, index));
       const c = checks[current];
@@ -234,7 +234,8 @@
     }
     function refreshProgress() {
       const done = decidedCount();
-      el('rev-barra').max = checks.length; el('rev-barra').value = done;
+      // The bar shows where you are in the list (it moves with Next and Previous); the text beside it counts what is decided.
+      el('rev-barra').max = checks.length; el('rev-barra').value = current + 1;
       el('rev-hechas').textContent = data.text.review_done.replace('{done}', done).replace('{total}', checks.length);
     }
     function advance() {
