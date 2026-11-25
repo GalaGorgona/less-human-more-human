@@ -37,10 +37,12 @@ after(() => site?.close());
 test('report.html is one file with the required metadata and footer', () => {
   assert.match(html, /<html lang="en">/);
   assert.match(html, /<meta name="generator" content="Less Human, More Human \(Gorgona Studio\)">/);
-  assert.ok(html.includes(`${FOOTER_TEXT}. <a href="${REPO_URL}">`));
+  const plainFooter = html.match(/<footer class="pie">[\s\S]*?<\/footer>/)[0].replace(/<[^>]+>/g, '');
+  assert.ok(plainFooter.includes(`${FOOTER_TEXT}.`));
+  assert.ok(html.includes(`<a class="cta-repo" href="${REPO_URL}">`));
   assert.match(html, /<footer class="pie">/);
   assert.match(htmlEs, /<html lang="es">/);
-  assert.ok(htmlEs.includes(FOOTER_TEXT), 'footer sentence is not translated');
+  assert.ok(htmlEs.replace(/<[^>]+>/g, '').includes(FOOTER_TEXT), 'footer sentence is not translated');
 });
 
 test('no external dependencies: no linked scripts, styles, images or fonts', () => {
