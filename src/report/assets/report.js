@@ -47,13 +47,14 @@
     }
   }
 
-  // A criterion is filled in when the person has chosen a verdict (by hand or by deciding its checks) and written a note.
+  // A criterion counts as reviewed when it has a verdict and the person has dealt with it: picked the verdict with the pointer, been in its note
+  // field with the keyboard (a note is optional), or written a note. `reviewed` is saved with the verdicts.
   function paintDone(id) {
     const select = $(`select[data-criterion="${id}"]`);
     const note = $(`input[data-note="${id}"]`);
     const mark = $(`[data-done-for="${id}"]`);
     if (!select || !mark) return;
-    const done = !!select.dataset.confirmed && !!note?.value.trim();
+    const done = !!select.dataset.confirmed && (!!state.verdicts[id]?.reviewed || !!note?.value.trim());
     mark.replaceChildren();
     mark.dataset.done = done ? 'true' : 'false';
     if (done) {
@@ -82,14 +83,26 @@
   for (const select of $$('select[data-criterion]')) {
     if (state.verdicts[select.dataset.criterion]?.verdict) select.dataset.confirmed = '1';
     applyCriterion(select.dataset.criterion);
+    let pointer = false;
+    select.addEventListener('pointerdown', () => { pointer = true; });
+    select.addEventListener('blur', () => { pointer = false; });
     select.addEventListener('change', () => {
       const id = select.dataset.criterion;
-      state.verdicts[id] = { ...state.verdicts[id], verdict: select.value, auto: false };
+      state.verdicts[id] = { ...state.verdicts[id], verdict: select.value, auto: false, ...(pointer ? { reviewed: true } : {}) };
+      pointer = false;
       select.dataset.confirmed = '1';
       save(); applyCriterion(id); updateCounts();
     });
   }
   for (const note of $$('input[data-note]')) {
+    // Keyboard: arriving at the note field after the verdict is enough, so a note is never required.
+    note.addEventListener('focus', () => {
+      const id = note.dataset.note;
+      const select = $(`select[data-criterion="${id}"]`);
+      if (!select?.dataset.confirmed || state.verdicts[id]?.reviewed) return;
+      state.verdicts[id] = { ...state.verdicts[id], reviewed: true };
+      save(); paintDone(id);
+    });
     note.addEventListener('input', () => {
       const id = note.dataset.note;
       state.verdicts[id] = { ...state.verdicts[id], note: note.value };

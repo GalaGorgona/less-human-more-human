@@ -999,7 +999,7 @@
   "report.review.prev": "Previous (K)",
   "report.review.skip": "Next (S)",
   "report.review.shortcuts": "Shortcuts: C confirms the proposal, V changes the decision, S or J goes to the next one, K goes back, Esc exits.",
-  "report.criterion_done": "Criterion completed: verdict and notes filled in",
+  "report.criterion_done": "Criterion reviewed",
   "report.in_matrix": "In the coverage matrix:",
   "report.matrix_missing": "checks still to decide: {count}",
   "report.sync_matrix": "Carry my decisions over to the coverage matrix"

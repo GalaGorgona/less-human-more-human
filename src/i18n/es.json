@@ -999,7 +999,7 @@
   "report.review.prev": "Anterior (K)",
   "report.review.skip": "Siguiente (S)",
   "report.review.shortcuts": "Atajos: C confirma la propuesta, V cambia la decisión, S o J pasa a la siguiente, K vuelve a la anterior, Esc sale.",
-  "report.criterion_done": "Criterio completado: veredicto y notas rellenados",
+  "report.criterion_done": "Criterio revisado",
   "report.in_matrix": "En la matriz de cobertura:",
   "report.matrix_missing": "comprobaciones por decidir: {count}",
   "report.sync_matrix": "Pasar mis decisiones a la matriz de cobertura"

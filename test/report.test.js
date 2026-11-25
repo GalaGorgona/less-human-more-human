@@ -272,10 +272,13 @@ test('in the browser: every check has a proposal, "Confirm" and "Change" reach t
     assert.match(await review.locator('[data-decision-text]').innerText(), /Decided: Does not meet/);
     assert.equal(await review.locator('input[data-check]').isChecked(), true, 'deciding ticks the title checkbox of the check');
     assert.equal(await review.locator('[data-decision-text].decidido .tick').count(), 1);
-    assert.equal(await p.locator('[data-done-for="1.3.2"][data-done="true"]').count(), 0, 'no notes yet: the criterion is not filled in');
-    await p.fill('input[data-note="1.3.2"]', 'Order checked');
-    assert.equal(await p.locator('[data-done-for="1.3.2"][data-done="true"]').count(), 1, 'verdict and note: green tick');
-    await p.fill('input[data-note="1.3.2"]', '');
+    assert.equal(await p.locator('[data-done-for="1.3.2"][data-done="true"]').count(), 0, 'verdict from a decision, note field not visited: no tick yet');
+    await p.focus('input[data-note="1.3.2"]');
+    assert.equal(await p.locator('[data-done-for="1.3.2"][data-done="true"]').count(), 1, 'keyboard: reaching the note field is enough, no note needed');
+    // Pointer: choosing a verdict in the select ticks the criterion without a note.
+    await p.locator('select[data-criterion="2.1.1"]').dispatchEvent('pointerdown');
+    await p.selectOption('select[data-criterion="2.1.1"]', 'pass');
+    assert.equal(await p.locator('[data-done-for="2.1.1"][data-done="true"]').count(), 1, 'pointer: picking a verdict ticks it');
     await review.locator('input[data-decision][value="pending"]').check();
     assert.equal(await p.locator('select[data-criterion="1.3.2"]').inputValue(), 'pending');
 
