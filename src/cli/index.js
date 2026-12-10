@@ -92,23 +92,30 @@ export async function run(argv) {
   const outDir = path.resolve(values.out);
   await mkdir(outDir, { recursive: true });
   console.log(t('cli.analysing', { url }));
-  const data = await scanSite({
-    url,
-    mode,
-    depth: values.depth,
-    outDir,
-    viewports,
-    maxPages,
-    critical,
-    sitemapUrl: values.sitemap,
-    urlsList,
-    respectRobots: values['respect-robots'],
-    onPlan: (sample) => console.log(formatPlan(sample, viewports, t, values.depth) + '\n'),
-    onAssistPhase: (phase, count) => console.log('\n' + t(`cli.assist_phase_${phase}`, { count })),
-    onPageDone: (done, total, page, info) => {
-      if (total > 1) console.log(progressLine(done, total, page, info, t));
-    },
-  });
+  let data;
+  try {
+    data = await scanSite({
+      url,
+      mode,
+      depth: values.depth,
+      outDir,
+      viewports,
+      maxPages,
+      critical,
+      sitemapUrl: values.sitemap,
+      urlsList,
+      respectRobots: values['respect-robots'],
+      onPlan: (sample) => console.log(formatPlan(sample, viewports, t, values.depth) + '\n'),
+      onAssistPhase: (phase, count) => console.log('\n' + t(`cli.assist_phase_${phase}`, { count })),
+      onPageDone: (done, total, page, info) => {
+        if (total > 1) console.log(progressLine(done, total, page, info, t));
+      },
+    });
+  } catch (err) {
+    if (err?.code !== 'LHMH_NO_BROWSER') throw err;
+    console.error(t('cli.error', { message: t('cli.err.no_browser') }));
+    return 1;
+  }
   const analysis = analyse(data);
 
   const rawFile = path.join(outDir, 'raw-results.json');

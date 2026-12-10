@@ -184,9 +184,21 @@ export async function analysePages({ browser, sample, viewports, onPageDone = ()
   return pages;
 }
 
+// Chromium is not part of the npm package: on a clean machine it has to be downloaded once.
+async function launchBrowser() {
+  try {
+    return await chromium.launch();
+  } catch (err) {
+    if (/Executable doesn't exist/i.test(String(err?.message))) {
+      throw Object.assign(new Error('Chromium is not installed'), { code: 'LHMH_NO_BROWSER' });
+    }
+    throw err;
+  }
+}
+
 // Whole scan. `onPlan(sample)` runs before any page is analysed, `onPageDone` after each one.
 export async function scanSite({ url, viewports, depth = 'full', outDir = null, onPlan = () => {}, onPageDone, onAssistPhase, ...options }) {
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   try {
     const sample = await planScan({ browser, url, ...options });
     onPlan(sample);

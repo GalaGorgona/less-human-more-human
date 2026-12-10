@@ -105,3 +105,17 @@ test('mobile and desktop analyse different versions of a responsive page', async
   assert.deepEqual(ids('mobile'), ['button-name']);
   assert.deepEqual(ids('desktop'), ['image-alt']);
 });
+
+test('without Chromium installed: a clear message in the chosen language, exit code 1 and no stack trace', async () => {
+  const empty = await mkdtemp(path.join(os.tmpdir(), 'lhmh-nobrowser-'));
+  for (const [lang, expected] of [['en', /npx playwright install chromium/], ['es', /no está instalado/]]) {
+    const result = await new Promise((resolve) => {
+      execFile('node', [CLI, 'http://127.0.0.1:1/', '--page', '--lang', lang, '--out', path.join(empty, 'out')],
+        { env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: empty } },
+        (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stderr }));
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, expected);
+    assert.doesNotMatch(result.stderr, /triggerUncaughtException|at async|node:internal/);
+  }
+});
