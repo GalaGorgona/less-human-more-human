@@ -19,11 +19,10 @@ Everything runs locally. No data is sent to any server or AI service.
 Requires Node.js 20 or later.
 
 ```
-npx playwright@1.65.1 install chromium   # one-off download, about 100 MB
 npx less-human-more-human https://example.com [options]
 ```
 
-The analysis runs in Chromium, which is not bundled with the package: the first command downloads it once (use the Playwright version the tool asks for). If it is missing, the tool tells you so and shows the exact command.
+The analysis runs in Chromium, which is not bundled with the package. The first time, if it is missing, the tool stops and prints the exact command to download it once (about 100 MB), like `npx playwright@<version> install chromium`. Use that exact version: a different one downloads a Chromium the tool cannot use. Then run the same command again.
 
 By default it analyses a representative sample of the website (up to 20 pages): it reads the sitemap (`/sitemap.xml` or the one in `robots.txt`, including sitemap indexes) or, without one, the pages linked from the menu and footer, and picks the home page, your critical path pages, one page per page type, contact, legal, accessibility and search pages if they exist, a made-up URL to test the 404 page, and the rest at random with a fixed seed. Websites with language prefixes (`/es/`, `/en/`) are sampled in one language plus the home page of each other language.
 
