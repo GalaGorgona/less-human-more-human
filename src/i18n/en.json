@@ -65,7 +65,7 @@
   "cli.err.bad_max_pages": "Invalid number of pages \"{value}\". Use a whole number of 1 or more.",
   "cli.err.bad_sitemap": "\"{value}\" is not a valid http(s) sitemap URL.",
   "cli.err.urls_file": "Could not read the file \"{file}\".",
-  "cli.err.no_browser": "Chromium, the browser the analysis runs in, is not installed on this computer. Install it once with:\n\n  npx playwright install chromium\n\nand run the command again.",
+  "cli.err.no_browser": "Chromium, the browser the analysis runs in, is not installed on this computer. Install it once with:\n\n  npx playwright@{version} install chromium\n\nand run the command again.",
   "cli.err.urls_empty": "The file \"{file}\" has no URLs.",
   "cli.err.bad_critical": "\"{value}\" in --critical is not a valid URL of the entered website.",
   "cli.sitemap_found": "Sitemap found: {count} pages in {files} file(s).",

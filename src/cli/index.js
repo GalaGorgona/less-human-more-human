@@ -113,7 +113,7 @@ export async function run(argv) {
     });
   } catch (err) {
     if (err?.code !== 'LHMH_NO_BROWSER') throw err;
-    console.error(t('cli.error', { message: t('cli.err.no_browser') }));
+    console.error(t('cli.error', { message: t('cli.err.no_browser', { version: err.playwrightVersion }) }));
     return 1;
   }
   const analysis = analyse(data);

@@ -1,7 +1,5 @@
 # Less Human, More Human
 
-> Status: in development. Only the single-page mode (`--page`) works so far, and it saves raw axe-core results. There is no report yet.
-
 Accessibility audits that leave the repetitive checks to the machine and the judgement to people.
 
 An open-source tool by [Gorgona Studio](#author), created by Gala Hidalgo.
@@ -16,13 +14,16 @@ Automated tools only catch part of the accessibility problems on a website. The 
 
 Everything runs locally. No data is sent to any server or AI service.
 
-## Current usage (phase 5)
+## Usage
+
+Requires Node.js 20 or later.
 
 ```
-npm install
-npx playwright install chromium   # one-off download, about 100 MB
-node bin/cli.js https://example.com [options]
+npx playwright@1.65.1 install chromium   # one-off download, about 100 MB
+npx less-human-more-human https://example.com [options]
 ```
+
+The analysis runs in Chromium, which is not bundled with the package: the first command downloads it once (use the Playwright version the tool asks for). If it is missing, the tool tells you so and shows the exact command.
 
 By default it analyses a representative sample of the website (up to 20 pages): it reads the sitemap (`/sitemap.xml` or the one in `robots.txt`, including sitemap indexes) or, without one, the pages linked from the menu and footer, and picks the home page, your critical path pages, one page per page type, contact, legal, accessibility and search pages if they exist, a made-up URL to test the 404 page, and the rest at random with a fixed seed. Websites with language prefixes (`/es/`, `/en/`) are sampled in one language plus the home page of each other language.
 
@@ -46,15 +47,10 @@ It detects components (forms, modals, video, cookie banners...) and prints the m
 
 **Use this tool only on websites you have permission to audit.** By default it does not apply the `Disallow` rules of `robots.txt` (it only reads it to find the sitemap); use `--respect-robots` to honour them.
 
-## Planned usage
-
-```
-npx less-human-more-human https://example.com
-```
-
 ## Roadmap
 
-- **v0.1.0**: first working version (single URL, sitemap sample, HTML and JSON report).
+- **v0.1.0**: first release (sitemap sample, template detection, prioritisation, manual and assisted checks, coverage matrix, HTML and JSON report, client summary).
+- **Later**: automatic analysis of states (open menus, modals, form errors), website type detection and contrast of borders and icons.
 
 ## Author
 

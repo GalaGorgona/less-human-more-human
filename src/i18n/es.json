@@ -65,7 +65,7 @@
   "cli.err.bad_max_pages": "Número de páginas \"{value}\" no válido. Usa un número entero de 1 o más.",
   "cli.err.bad_sitemap": "\"{value}\" no es una URL de sitemap http(s) válida.",
   "cli.err.urls_file": "No se pudo leer el archivo \"{file}\".",
-  "cli.err.no_browser": "Chromium, el navegador en el que se hace el análisis, no está instalado en este ordenador. Instálalo una sola vez con:\n\n  npx playwright install chromium\n\ny vuelve a ejecutar el comando.",
+  "cli.err.no_browser": "Chromium, el navegador en el que se hace el análisis, no está instalado en este ordenador. Instálalo una sola vez con:\n\n  npx playwright@{version} install chromium\n\ny vuelve a ejecutar el comando.",
   "cli.err.urls_empty": "El archivo \"{file}\" no tiene ninguna URL.",
   "cli.err.bad_critical": "\"{value}\" en --critical no es una URL válida de la web indicada.",
   "cli.sitemap_found": "Sitemap encontrado: {count} páginas en {files} archivo(s).",

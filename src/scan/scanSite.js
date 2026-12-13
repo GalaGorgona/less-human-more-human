@@ -1,4 +1,5 @@
 // Runs a whole scan: finds the pages, picks the sample and analyses it (CLAUDE.md, sections 4.1 and 5).
+import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { readFile } from 'node:fs/promises';
 import { AXE_TAGS } from './axeConfig.js';
@@ -190,7 +191,10 @@ async function launchBrowser() {
     return await chromium.launch();
   } catch (err) {
     if (/Executable doesn't exist/i.test(String(err?.message))) {
-      throw Object.assign(new Error('Chromium is not installed'), { code: 'LHMH_NO_BROWSER' });
+      throw Object.assign(new Error('Chromium is not installed'), {
+        code: 'LHMH_NO_BROWSER',
+        playwrightVersion: createRequire(import.meta.url)('playwright/package.json').version,
+      });
     }
     throw err;
   }
