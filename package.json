@@ -13,7 +13,8 @@
   ],
   "license": "MIT",
   "author": {
-    "name": "Gala Hidalgo, Gorgona Studio"
+    "name": "Gala Hidalgo, Gorgona Studio",
+    "email": "hello@gorgona.studio"
   },
   "repository": {
     "type": "git",

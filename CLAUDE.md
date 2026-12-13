@@ -625,7 +625,7 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 ## 14. Decisiones tomadas
 
 - **Nombre del paquete en npm:** `less-human-more-human` (nombre reservado el 17 de noviembre de 2026; primera versión funcional, la 0.1.0, publicada el 13 de diciembre de 2026).
-- **Correo de contacto y de los commits:** `hello@gorgona.studio`, el de Gorgona Studio, y no uno personal.
+- **Correo de contacto:** `hello@gorgona.studio` (Gorgona Studio). Es el que se muestra en el README, en `package.json` y en las guías. Los commits siguen con el correo vinculado a la cuenta de GitHub.
 - **Licencia:** MIT. Copyright de Gala Hidalgo (Gorgona Studio).
 - **Idioma:** inglés y español desde la v0.1, a elegir con `--lang`. Por defecto, el idioma del sistema si es español; si no, inglés.
 - **Umbral de plantilla:** 80% de las páginas, global o por tipo de página, con un mínimo de 3 páginas (apartado 6.3).

@@ -64,6 +64,10 @@ Use this tool only on websites you own or have permission to audit.
 
 Designed and built by Gala Hidalgo, product designer specialised in accessibility and founder of Gorgona Studio, a digital product design studio.
 
+## Contact
+
+[hello@gorgona.studio](mailto:hello@gorgona.studio)
+
 ## License
 
 MIT © 2026 Gala Hidalgo, Gorgona Studio. See [LICENSE](LICENSE).
