@@ -606,7 +606,7 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 - [x] El informe HTML cumple el apartado 10 y pasa su propia auditoría.
 - [x] Pasa las pruebas del apartado 11.
 - [x] README completo, licencia MIT y `.gitignore`.
-- [ ] Informe de ejemplo publicado en GitHub Pages.
+- [x] Informe de ejemplo publicado en GitHub Pages (`docs/example/`, sobre cinco páginas de la versión «antes» de la demo Before and After del W3C WAI, 13 de diciembre de 2026).
 - [ ] Release v0.1.0 en GitHub (el paquete ya está publicado en npm: 0.1.0 el 13 de diciembre de 2026).
 
 ---

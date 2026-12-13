@@ -4,6 +4,8 @@ Accessibility audits that leave the repetitive checks to the machine and the jud
 
 **[Usage guide](https://galagorgona.github.io/less-human-more-human/usage-guide.html)** · [Guía de uso en español](https://galagorgona.github.io/less-human-more-human/guia-de-uso.html)
 
+Example reports (built on the W3C *Before and After* demo): [technical report](https://galagorgona.github.io/less-human-more-human/example/en/report.html) · [client summary](https://galagorgona.github.io/less-human-more-human/example/en/summary.html) · [informe en español](https://galagorgona.github.io/less-human-more-human/example/es/report.html)
+
 An open-source tool by [Gorgona Studio](#author), created by Gala Hidalgo.
 
 Automated tools only catch part of the accessibility problems on a website. The rest needs a person. Less Human, More Human runs the automated checks, then does what most scanners don't:
