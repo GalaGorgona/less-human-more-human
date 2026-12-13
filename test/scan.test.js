@@ -119,3 +119,12 @@ test('without Chromium installed: a clear message in the chosen language, exit c
     assert.doesNotMatch(result.stderr, /triggerUncaughtException|at async|node:internal/);
   }
 });
+
+test('the usage guide is linked from the terminal (error and end of run) and from the report, in each language', async () => {
+  const { createT } = await import('../src/i18n/index.js');
+  for (const [lang, file] of [['en', 'usage-guide.html'], ['es', 'guia-de-uso.html']]) {
+    const t = createT(lang);
+    assert.ok(t('guide.url').endsWith(`/${file}`));
+    assert.match(t('cli.guide', { url: t('guide.url') }), new RegExp(file));
+  }
+});

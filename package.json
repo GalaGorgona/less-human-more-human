@@ -1,6 +1,6 @@
 {
   "name": "less-human-more-human",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Accessibility audits that leave the repetitive checks to the machine and the judgement to people. WCAG 2.2 A/AA.",
   "keywords": [
     "accessibility",

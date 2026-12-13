@@ -546,7 +546,7 @@ export function buildReportHtml(data, analysis, t, { images = new Map(), auditor
       </div></details>`);
 
   const footer = `
-<footer class="pie"><div class="contenedor"><p>${FOOTER_HTML}.</p><p><a class="cta-repo" href="${REPO_URL}">${GITHUB_ICON}<span>${esc(t('report.repository'))}</span></a></p></div></footer>`;
+<footer class="pie"><div class="contenedor"><p>${FOOTER_HTML}.</p><p><a class="cta-repo" href="${REPO_URL}">${GITHUB_ICON}<span>${esc(t('report.repository'))}</span></a> · <a href="${esc(t('guide.url'))}">${esc(t('report.guide'))}</a></p></div></footer>`;
 
   const clientData = {
     url: data.url, scannedAt: data.scannedAt,

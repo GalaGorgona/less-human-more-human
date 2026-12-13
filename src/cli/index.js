@@ -114,6 +114,7 @@ export async function run(argv) {
   } catch (err) {
     if (err?.code !== 'LHMH_NO_BROWSER') throw err;
     console.error(t('cli.error', { message: t('cli.err.no_browser', { version: err.playwrightVersion }) }));
+    console.error('\n' + t('cli.guide', { url: t('guide.url') }));
     return 1;
   }
   const analysis = analyse(data);
@@ -146,6 +147,7 @@ export async function run(argv) {
   console.log(t('cli.summary_saved', { file: summaryFile }));
   if (!images.embedded) console.log(t('cli.html_images_folder', { size: formatBytes(images.bytes, t) }));
   console.log(t('cli.lists_saved', { file: listsFile }));
+  console.log('\n' + t('cli.guide', { url: t('guide.url') }));
   const analysed = data.pages.filter((p) => !p.skipped);
   const allFailed = analysed.length === 0 || analysed.every((p) => p.results.every((r) => r.error));
   return allFailed ? 1 : 0;
