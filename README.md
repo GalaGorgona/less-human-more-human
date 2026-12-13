@@ -46,7 +46,14 @@ It detects components (forms, modals, video, cookie banners...) and prints the m
 
 **Reports.** `report.html` is the technical report: findings, a manual-checks list (grouped in ten work sessions, each listing its pages once; every check has a step-by-step checklist, a proposal from the tool — "does not meet", "no signs" or "needs your review" — and "Confirm" and "Change" buttons, plus a keyboard-driven review mode that shows one check at a time; the tool never proposes "meets"; no time estimates are shown), the coverage matrix where the person auditing sets the verdicts, and a button "Export client summary" that downloads the reviewed `summary.html` with those verdicts, the export date and the `--auditor` name. Every run also writes a preliminary `summary.html`: plain language, nobody has reviewed it, and the pending criteria are described as "to review by hand", not as failures.
 
-**Use this tool only on websites you have permission to audit.** By default it does not apply the `Disallow` rules of `robots.txt` (it only reads it to find the sitemap); use `--respect-robots` to honour them.
+## Responsible use
+
+Use this tool only on websites you own or have permission to audit.
+
+- **`robots.txt`:** by default the tool reads it only to find the sitemap and does **not** apply its `Disallow` rules, because it is meant for sites you are allowed to audit. Use `--respect-robots` to honour them. The report states which mode was used.
+- **Light touch:** it never submits a form on a real website, not even with test data; it analyses at most two pages at a time and gives up on a page that takes too long.
+- **Everything is local:** nothing you analyse is sent to any server or AI service.
+- **Not a compliance result:** automatic analysis detects only part of the accessibility problems. The report never gives a score and never says a website complies with WCAG, EN 301 549 or the European Accessibility Act.
 
 ## Roadmap
 

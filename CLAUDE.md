@@ -596,18 +596,18 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 
 ## 12. Definición de terminado (v0.1)
 
-- [ ] `npx less-human-more-human <url>` funciona en una máquina limpia.
-- [ ] Selecciona una muestra representativa a partir del sitemap (apartado 5.1).
-- [ ] La matriz de cobertura incluye los 55 criterios y permite completar y exportar los veredictos (apartado 10.4).
-- [ ] Lista el contenido de terceros, los documentos enlazados y el estado de la declaración de accesibilidad.
-- [ ] Agrupa, detecta plantilla y prioriza según el apartado 6.
-- [ ] Genera las comprobaciones manuales según el apartado 8.
-- [ ] Registra el peso de página.
-- [ ] El informe HTML cumple el apartado 10 y pasa su propia auditoría.
-- [ ] Pasa las pruebas del apartado 11.
-- [ ] README completo, licencia MIT y `.gitignore`.
+- [x] `npx less-human-more-human <url>` funciona en una máquina limpia (comprobado con la 0.1.0 publicada; la primera vez hay que descargar Chromium y la herramienta imprime el comando exacto).
+- [x] Selecciona una muestra representativa a partir del sitemap (apartado 5.1).
+- [x] La matriz de cobertura incluye los 55 criterios y permite completar y exportar los veredictos (apartado 10.4).
+- [x] Lista el contenido de terceros, los documentos enlazados y el estado de la declaración de accesibilidad.
+- [x] Agrupa, detecta plantilla y prioriza según el apartado 6.
+- [x] Genera las comprobaciones manuales según el apartado 8.
+- [x] Registra el peso de página.
+- [x] El informe HTML cumple el apartado 10 y pasa su propia auditoría.
+- [x] Pasa las pruebas del apartado 11.
+- [x] README completo, licencia MIT y `.gitignore`.
 - [ ] Informe de ejemplo publicado en GitHub Pages.
-- [ ] Release v0.1.0 en GitHub y paquete publicado en npm.
+- [ ] Release v0.1.0 en GitHub (el paquete ya está publicado en npm: 0.1.0 el 13 de diciembre de 2026).
 
 ---
 
@@ -624,7 +624,8 @@ El resumen muestra cuántos criterios hay en cada estado. Mientras quede alguno 
 
 ## 14. Decisiones tomadas
 
-- **Nombre del paquete en npm:** `less-human-more-human` (libre a 16 de noviembre de 2026).
+- **Nombre del paquete en npm:** `less-human-more-human` (nombre reservado el 17 de noviembre de 2026; primera versión funcional, la 0.1.0, publicada el 13 de diciembre de 2026).
+- **Correo de contacto y de los commits:** `hello@gorgona.studio`, el de Gorgona Studio, y no uno personal.
 - **Licencia:** MIT. Copyright de Gala Hidalgo (Gorgona Studio).
 - **Idioma:** inglés y español desde la v0.1, a elegir con `--lang`. Por defecto, el idioma del sistema si es español; si no, inglés.
 - **Umbral de plantilla:** 80% de las páginas, global o por tipo de página, con un mínimo de 3 páginas (apartado 6.3).
